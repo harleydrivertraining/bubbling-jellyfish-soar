@@ -6,7 +6,29 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/auth/SessionContextProvider";
 import { showError, showSuccess } from "@/utils/toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Users, GraduationCap, MessageSquare, ArrowRight, ShieldCheck, Activity, Clock, AlertCircle, RefreshCw, UserCheck, Megaphone, CreditCard, Check, X, Loader2, Inbox, Ban, UserPlus, Zap, Infinity, ListTodo } from "lucide-react";
+import { 
+  Users, 
+  GraduationCap, 
+  MessageSquare, 
+  ArrowRight, 
+  ShieldCheck, 
+  Activity, 
+  Clock, 
+  AlertCircle, 
+  RefreshCw, 
+  UserCheck, 
+  Megaphone, 
+  CreditCard, 
+  Check, 
+  X, 
+  Loader2, 
+  Inbox, 
+  Ban, 
+  UserPlus, 
+  Zap, 
+  Infinity, 
+  ListTodo 
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { format, startOfWeek } from "date-fns";
@@ -47,12 +69,22 @@ interface InstructorSummary {
   order_id?: string;
 }
 
+interface ActiveInstructor {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  updated_at: string;
+}
+
 const OwnerDashboard: React.FC = () => {
   const { user, isLoading: isSessionLoading } = useSession();
+  const navigate = useNavigate();
   const [stats, setStats] = useState<PlatformStats | null>(null);
   const [pendingClaims, setPendingClaims] = useState<PaymentClaim[]>([]);
   const [newSignups, setNewSignups] = useState<InstructorSummary[]>([]);
   const [recentProMembers, setRecentProMembers] = useState<InstructorSummary[]>([]);
+  const [activeInstructors, setActiveInstructors] = useState<ActiveInstructor[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isBroadcastOpen, setIsBroadcastOpen] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
@@ -77,6 +109,16 @@ const OwnerDashboard: React.FC = () => {
         openSupportRequests: suppRes.count ?? 0,
         activeInstructorsThisWeek: activeRes.count ?? 0
       });
+
+      // Fetch active instructors list
+      const { data: activeInstructorsData } = await supabase
+        .from("profiles")
+        .select("id, first_name, last_name, email, updated_at")
+        .ilike("role", "instructor")
+        .gte("updated_at", weekStart.toISOString())
+        .order("updated_at", { ascending: false });
+
+      setActiveInstructors(activeInstructorsData || []);
 
       // Fetch Pending Claims
       const { data: claimsData } = await supabase
@@ -211,11 +253,16 @@ const OwnerDashboard: React.FC = () => {
   return (
     <div className="space-y-8 w-full px-4 lg:px-8 py-6 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-black tracking-tight text-foreground flex items-center gap-3">
-            <ShieldCheck className="h-8 w-8 text-primary" />
-            Owner Control Panel
-          </h1>
+        <div className="flex items-center gap-4">
+          <Button variant="ghost" asChild className="-ml-2">
+            <Link to="/"><ArrowLeft className="mr-2 h-4 w-4" /> Back</Link>
+          </Button>
+          <div className="space-y-1">
+            <h1 className="text-3xl font-bold flex items-center gap-2">
+              <ShieldCheck className="h-8 w-8 text-primary" />
+              Owner Control Panel
+            </h1>
+          </div>
         </div>
         <div className="flex items-center gap-3">
           <Dialog open={isBroadcastOpen} onOpenChange={setIsBroadcastOpen}>
@@ -369,6 +416,22 @@ const OwnerDashboard: React.FC = () => {
             </CardHeader>
             <CardContent>
               <div className="text-4xl font-black">{stats?.activeInstructorsThisWeek}</div>
+              <div className="mt-2 space-y-1 max-h-40 overflow-y-auto">
+                {activeInstructors.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic">No activity this week</p>
+                ) : (
+                  <ul className="text-xs space-y-1">
+                    {activeInstructors.map((instructor) => (
+                      <li key={instructor.id} className="flex items-center justify-between text-muted-foreground hover:text-foreground transition-colors">
+                        <span className="truncate pr-2">{instructor.first_name} {instructor.last_name}</span>
+                        <span className="text-[9px] font-mono text-muted-foreground/60 whitespace-nowrap">
+                          {format(new Date(instructor.updated_at), "MMM d, p")}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </CardContent>
           </Card>
         </Link>
