@@ -29,7 +29,7 @@ const AIAssistant: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([
       {
         role: 'assistant',
-        content: "Hi! I'm your Instructor Assistant. I can help you check free spaces, view earnings, book lessons, add expenses, and more. What can I do for you?",
+        content: "Hi! I'm your Instructor Assistant. I can help you check your free spaces, view earnings, book lessons, add expenses, and more. Try asking me about your availability this week or your earnings!",
         timestamp: new Date()
       }
     ]);
@@ -170,7 +170,7 @@ const AIAssistant: React.FC = () => {
               </div>
               <div className="flex items-center gap-1.5 mt-2 px-1">
                 <Command className="h-3 w-3 text-muted-foreground" />
-                <p className="text-[9px] text-muted-foreground font-medium">Try: "What are my earnings?" or "Free spaces this week?"</p>
+                <p className="text-[9px] text-muted-foreground font-medium">Try: "Next 1 hour free?" / "My earnings this month?"</p>
               </div>
             </div>
           </CardContent>

@@ -639,7 +639,17 @@ export const processAICommand = async (text: string, userId: string, context?: a
     }
 
     // --- AVAILABILITY QUERIES ---
-    const isAvailabilityQuery = input.includes("free space") || input.includes("available this week") || input.includes("next space") || input.includes("when will") || input.includes("have a space");
+    const availabilityPatterns = [
+      "free space", "free slot", "free lesson", "have a space", "have a slot",
+      "available this week", "available today", "available tomorrow", "next space", "next slot",
+      "next available", "when will", "when do i", "when can i",
+      "lesson free", "hour lesson free", "hour free"
+    ];
+    const isAvailabilityQuery = availabilityPatterns.some(p => input.includes(p)) ||
+      (input.includes("next") && (input.includes("1 hour") || input.includes("1.5 hour") || input.includes("2 hour") || input.includes("hour lesson"))) ||
+      (input.includes("1 hour") && (input.includes("free") || input.includes("available"))) ||
+      (input.includes("1.5 hour") && (input.includes("free") || input.includes("available"))) ||
+      (input.includes("2 hour") && (input.includes("free") || input.includes("available")));
     const isEarningsQuery = input.includes("earnings") || input.includes("income") || input.includes("revenue") || input.includes("made") || input.includes("profit");
 
     if (isAvailabilityQuery) {
@@ -659,11 +669,46 @@ export const processAICommand = async (text: string, userId: string, context?: a
         return { success: true, message: "You don't have any free spaces available this week." };
       }
 
-      // Group by duration
+      // Compute duration for each slot (fallback to start/end diff if duration_mins is null)
+      const slotsWithDuration = availableSlots.map(s => ({
+        ...s,
+        computedDuration: s.duration_mins || differenceInMinutes(new Date(s.end_time), new Date(s.start_time))
+      }));
+
+      // Detect if the user asked about a specific duration
+      let requestedDuration: number | null = null;
+      if (input.includes("1 hour") || input.includes("1hr") || input.includes("1 hr") || input.includes("60 min") || input.includes("60min")) {
+        requestedDuration = 60;
+      } else if (input.includes("1.5 hour") || input.includes("1.5hr") || input.includes("1.5 hr") || input.includes("1 and a half") || input.includes("90 min") || input.includes("90min")) {
+        requestedDuration = 90;
+      } else if (input.includes("2 hour") || input.includes("2hr") || input.includes("2 hr") || input.includes("120 min") || input.includes("120min")) {
+        requestedDuration = 120;
+      }
+
+      // If specific duration requested, focus the response on that
+      if (requestedDuration !== null) {
+        const matchingSlots = slotsWithDuration.filter(s => s.computedDuration === requestedDuration);
+        if (matchingSlots.length === 0) {
+          return {
+            success: true,
+            message: `You don't have any **${requestedDuration / 60} hour** free spaces available this week. Try checking a different week or duration.`,
+            actionTaken: "query_availability"
+          };
+        }
+        const nextMatching = matchingSlots[0];
+        let msg = `**Your ${requestedDuration / 60} hour free spaces this week:**\n\n`;
+        matchingSlots.forEach(slot => {
+          msg += `  • ${format(parseISO(slot.start_time), "EEE, MMM do")} at ${format(parseISO(slot.start_time), "p")}\n`;
+        });
+        msg += `\n🗓️ Your **next** ${requestedDuration / 60} hour free space is **${format(parseISO(nextMatching.start_time), "EEEE, MMM do 'at' p")}**.`;
+        return { success: true, message: msg, actionTaken: "query_availability" };
+      }
+
+      // Group by duration for general "what free spaces" query
       const slotsByDuration = {
-        60: availableSlots.filter(s => s.duration_mins === 60),
-        90: availableSlots.filter(s => s.duration_mins === 90),
-        120: availableSlots.filter(s => s.duration_mins === 120)
+        60: slotsWithDuration.filter(s => s.computedDuration === 60),
+        90: slotsWithDuration.filter(s => s.computedDuration === 90),
+        120: slotsWithDuration.filter(s => s.computedDuration === 120)
       };
 
       let message = "Here are your free spaces this week:\n\n";
@@ -690,8 +735,8 @@ export const processAICommand = async (text: string, userId: string, context?: a
       }
 
       // Find next available slot
-      const nextSlot = availableSlots[0];
-      message += `\nYour next available space is **${format(parseISO(nextSlot.start_time), "EEE, MMM do 'at' p")}** for a **${nextSlot.duration_mins / 60} hour** lesson.`;
+      const nextSlot = slotsWithDuration[0];
+      message += `\nYour next available space is **${format(parseISO(nextSlot.start_time), "EEE, MMM do 'at' p")}** for a **${nextSlot.computedDuration / 60} hour** lesson.`;
 
       return { success: true, message, actionTaken: "query_availability" };
     }
