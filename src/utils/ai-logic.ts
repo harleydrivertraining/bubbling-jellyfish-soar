@@ -508,8 +508,8 @@ export const processAICommand = async (text: string, userId: string, context?: a
     const isGapKeyword = input.includes("gap") || input.includes("available") || input.includes("availability") || input.includes("space") || input.includes("free slot");
     const isBookingAction = input.includes("book") || input.includes("add") || input.includes("create") || input.includes("set") || input.includes("put");
     const isBookingTarget = input.includes("lesson") || input.includes("slot") || input.includes("test") || input.includes("appointment") || isGapKeyword;
-
-    if (isBookingAction && isBookingTarget) {
+    
+        if (isBookingAction && isBookingTarget) {
       const isAvailability = isGapKeyword;
       const { student, ambiguous, options } = resolveStudentFromInput(input, students);
       const { date: baseDate, timeProvided } = parseDateTime(input);
@@ -638,10 +638,123 @@ export const processAICommand = async (text: string, userId: string, context?: a
       return { success: true, message: `Your next lesson is with **${studentName}** at **${format(startTime, "p")}** ${dateStr}. It's a **${nextBooking.lesson_type}**.`, actionTaken: "query_next_lesson" };
     }
 
-    return { 
-      success: false, 
-      message: "I'm not sure how to do that yet. Try: 'Remind me to call John', 'Add £20 fuel expense', or 'Add a 2 hour gap tomorrow at 2pm'." 
-    };
+    // --- AVAILABILITY QUERIES ---
+    const isAvailabilityQuery = input.includes("free space") || input.includes("available this week") || input.includes("next space") || input.includes("when will") || input.includes("have a space");
+    const isEarningsQuery = input.includes("earnings") || input.includes("income") || input.includes("revenue") || input.includes("made") || input.includes("profit");
+
+    if (isAvailabilityQuery) {
+      const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
+      const weekEnd = endOfWeek(new Date(), { weekStartsOn: 1 });
+
+      const { data: availableSlots } = await supabase
+        .from("bookings")
+        .select("id, start_time, end_time, lesson_type, duration_mins")
+        .eq("user_id", userId)
+        .eq("status", "available")
+        .gte("start_time", weekStart.toISOString())
+        .lte("start_time", weekEnd.toISOString())
+        .order("start_time", { ascending: true });
+
+      if (!availableSlots || availableSlots.length === 0) {
+        return { success: true, message: "You don't have any free spaces available this week." };
+      }
+
+      // Group by duration
+      const slotsByDuration = {
+        60: availableSlots.filter(s => s.duration_mins === 60),
+        90: availableSlots.filter(s => s.duration_mins === 90),
+        120: availableSlots.filter(s => s.duration_mins === 120)
+      };
+
+      let message = "Here are your free spaces this week:\n\n";
+      if (slotsByDuration[60].length > 0) {
+        message += `**1 hour lessons:**\n`;
+        slotsByDuration[60].forEach(slot => {
+          message += `  • ${format(parseISO(slot.start_time), "EEE, MMM do")} at ${format(parseISO(slot.start_time), "p")}\n`;
+        });
+        message += "\n";
+      }
+      if (slotsByDuration[90].length > 0) {
+        message += `**1.5 hour lessons:**\n`;
+        slotsByDuration[90].forEach(slot => {
+          message += `  • ${format(parseISO(slot.start_time), "EEE, MMM do")} at ${format(parseISO(slot.start_time), "p")}\n`;
+        });
+        message += "\n";
+      }
+      if (slotsByDuration[120].length > 0) {
+        message += `**2 hour lessons:**\n`;
+        slotsByDuration[120].forEach(slot => {
+          message += `  • ${format(parseISO(slot.start_time), "EEE, MMM do")} at ${format(parseISO(slot.start_time), "p")}\n`;
+        });
+        message += "\n";
+      }
+
+      // Find next available slot
+      const nextSlot = availableSlots[0];
+      message += `\nYour next available space is **${format(parseISO(nextSlot.start_time), "EEE, MMM do 'at' p")}** for a **${nextSlot.duration_mins / 60} hour** lesson.`;
+
+      return { success: true, message, actionTaken: "query_availability" };
+    }
+
+    // --- EARNINGS QUERIES ---
+    if (isEarningsQuery) {
+      const now = new Date();
+      const weekStart = startOfWeek(now, { weekStartsOn: 1 });
+      const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
+      const monthStart = startOfMonth(now);
+      const monthEnd = endOfMonth(now);
+
+      // Fetch instructor settings for rate
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("hourly_rate")
+        .eq("id", userId)
+        .single();
+
+      const rate = profile?.hourly_rate || 0;
+
+      // Calculate weekly earnings
+      const { data: weeklyBookings } = await supabase
+        .from("bookings")
+        .select("start_time, end_time")
+        .eq("user_id", userId)
+        .eq("status", "completed")
+        .gte("start_time", weekStart.toISOString())
+        .lte("end_time", weekEnd.toISOString());
+
+      let weeklyEarnings = 0;
+      weeklyBookings?.forEach(b => {
+        const duration = differenceInMinutes(new Date(b.end_time), new Date(b.start_time)) / 60;
+        weeklyEarnings += duration * rate;
+      });
+
+      // Calculate monthly earnings
+      const { data: monthlyBookings } = await supabase
+        .from("bookings")
+        .select("start_time, end_time")
+        .eq("user_id", userId)
+        .eq("status", "completed")
+        .gte("start_time", monthStart.toISOString())
+        .lte("end_time", monthEnd.toISOString());
+
+      let monthlyEarnings = 0;
+      monthlyBookings?.forEach(b => {
+        const duration = differenceInMinutes(new Date(b.end_time), new Date(b.start_time)) / 60;
+        monthlyEarnings += duration * rate;
+      });
+
+      let message = `**Earnings Summary**\n\n`;
+      message += `This week: **£${weeklyEarnings.toFixed(2)}**\n`;
+      message += `This month: **£${monthlyEarnings.toFixed(2)}**\n\n`;
+      message += `Based on your rate of **£${rate}/hour** and ${weeklyBookings?.length || 0} completed lessons this week.`;
+
+      return { success: true, message, actionTaken: "query_earnings" };
+    }
+    
+        return {
+          success: false,
+          message: "I'm not sure how to do that yet. Try: 'Remind me to call John', 'Add £20 fuel expense', or 'Add a 2 hour gap tomorrow at 2pm'."
+        };
   } catch (err: any) {
     console.error("AI Logic Error:", err);
     return { success: false, message: "Internal logic error: " + err.message };

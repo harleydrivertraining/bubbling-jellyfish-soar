@@ -27,12 +27,12 @@ const AIAssistant: React.FC = () => {
   const [context, setContext] = useState<any>(null);
   const [isStudent, setIsStudent] = useState<boolean | null>(null);
   const [messages, setMessages] = useState<Message[]>([
-    { 
-      role: 'assistant', 
-      content: "Hi! I'm your Instructor Assistant. I can help you book lessons, add expenses, or update student progress. What can I do for you?", 
-      timestamp: new Date() 
-    }
-  ]);
+      {
+        role: 'assistant',
+        content: "Hi! I'm your Instructor Assistant. I can help you check free spaces, view earnings, book lessons, add expenses, and more. What can I do for you?",
+        timestamp: new Date()
+      }
+    ]);
   
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -170,7 +170,7 @@ const AIAssistant: React.FC = () => {
               </div>
               <div className="flex items-center gap-1.5 mt-2 px-1">
                 <Command className="h-3 w-3 text-muted-foreground" />
-                <p className="text-[9px] text-muted-foreground font-medium">Try: "Add £20 fuel expense"</p>
+                <p className="text-[9px] text-muted-foreground font-medium">Try: "What are my earnings?" or "Free spaces this week?"</p>
               </div>
             </div>
           </CardContent>
