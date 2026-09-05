@@ -92,155 +92,161 @@ const OwnerDashboard: React.FC = () => {
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const fetchOwnerData = useCallback(async () => {
-    if (!user) return;
-    setIsLoading(true);
-
-    try {
-      const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
-
-      const [instRes, studRes, suppRes] = await Promise.all([
-        supabase.from("profiles").select("id", { count: "exact", head: true }).ilike("role", "instructor"),
-        supabase.from("students").select("id", { count: "exact", head: true }),
-        supabase.from("support_messages").select("id", { count: "exact", head: true }).eq("status", "open")
-      ]);
-
-      // Fetch instructors with bookings this week (real activity)
-      const { data: activeBookings } = await supabase
-        .from("bookings")
-        .select("user_id")
-        .gte("start_time", weekStart.toISOString())
-        .in("status", ["scheduled", "completed"]);
-
-      const activeInstructorIds = Array.from(new Set(activeBookings?.map(b => b.user_id) || []));
-
-      // Fetch profile data for active instructors
-      let activeInstructorsData: ActiveInstructor[] = [];
-      if (activeInstructorIds.length > 0) {
-        const { data: profilesData } = await supabase
-          .from("profiles")
-          .select("id, first_name, last_name, email, updated_at")
-          .in("id", activeInstructorIds)
-          .ilike("role", "instructor");
-
-        activeInstructorsData = (profilesData || []).map(p => ({
-          id: p.id,
-          first_name: p.first_name,
-          last_name: p.last_name,
-          email: p.email,
-          last_active: p.updated_at,
-          activity_type: 'booking'
-        }));
-      }
-
-      // Also include recently updated profiles (signups/profile updates) as fallback
-      const { data: recentProfiles } = await supabase
-        .from("profiles")
-        .select("id, first_name, last_name, email, updated_at")
-        .ilike("role", "instructor")
-        .gte("updated_at", weekStart.toISOString())
-        .order("updated_at", { ascending: false })
-        .limit(20);
-
-      // Merge: bookings take priority, then profile updates
-      const mergedMap = new Map<string, ActiveInstructor>();
-      activeInstructorsData.forEach(inst => mergedMap.set(inst.id, inst));
-      (recentProfiles || []).forEach(p => {
-        if (!mergedMap.has(p.id)) {
-          mergedMap.set(p.id, {
+      if (!user) return;
+      setIsLoading(true);
+  
+      try {
+        const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
+  
+        // Parallelize all independent queries
+        const [
+          instRes,
+          studRes,
+          suppRes,
+          activeBookingsRes,
+          recentProfilesRes,
+          claimsDataRes,
+          signupDataRes,
+          proDataRes
+        ] = await Promise.all([
+          supabase.from("profiles").select("id", { count: "exact", head: true }).ilike("role", "instructor"),
+          supabase.from("students").select("id", { count: "exact", head: true }),
+          supabase.from("support_messages").select("id", { count: "exact", head: true }).eq("status", "open"),
+          supabase.from("bookings")
+            .select("user_id")
+            .gte("start_time", weekStart.toISOString())
+            .in("status", ["scheduled", "completed"]),
+          supabase.from("profiles")
+            .select("id, first_name, last_name, email, updated_at")
+            .ilike("role", "instructor")
+            .gte("updated_at", weekStart.toISOString())
+            .order("updated_at", { ascending: false })
+            .limit(20),
+          supabase.from("subscription_claims")
+            .select("*")
+            .in("status", ["pending", "auto_approved"])
+            .order("created_at", { ascending: false }),
+          supabase.from("profiles")
+            .select("id, first_name, last_name, email, updated_at, subscription_status")
+            .ilike("role", "instructor")
+            .eq("subscription_status", "unsubscribed")
+            .order("updated_at", { ascending: false })
+            .limit(10),
+          supabase.from("profiles")
+            .select("id, first_name, last_name, email, updated_at, subscription_status")
+            .in("subscription_status", ["active", "lifetime"])
+            .order("updated_at", { ascending: false })
+            .limit(10)
+        ]);
+  
+        // Process results
+        const [instResData, studResData, suppResData, activeBookingsData, recentProfilesData, claimsDataResData, signupDataResData, proDataResData] =
+          [instRes, studRes, suppRes, activeBookingsRes, recentProfilesRes, claimsDataRes, signupDataRes, proDataRes];
+  
+        setStats({
+          totalInstructors: instResData.count ?? 0,
+          totalStudents: studResData.count ?? 0,
+          openSupportRequests: suppResData.count ?? 0,
+          activeInstructorsThisWeek: 0 // Will calculate below
+        });
+  
+        // Process active instructors from bookings
+        const activeInstructorIds = Array.from(new Set(activeBookingsData?.map(b => b.user_id) || []));
+        let activeInstructorsData: ActiveInstructor[] = [];
+        
+        if (activeInstructorIds.length > 0) {
+          const { data: profilesData } = await supabase
+            .from("profiles")
+            .select("id, first_name, last_name, email, updated_at")
+            .in("id", activeInstructorIds)
+            .ilike("role", "instructor");
+  
+          activeInstructorsData = (profilesData || []).map(p => ({
             id: p.id,
             first_name: p.first_name,
             last_name: p.last_name,
             email: p.email,
             last_active: p.updated_at,
-            activity_type: 'profile'
-          });
+            activity_type: 'booking'
+          }));
         }
-      });
-
-      const mergedInstructors = Array.from(mergedMap.values()).sort(
-        (a, b) => new Date(b.last_active).getTime() - new Date(a.last_active).getTime()
-      );
-
-      setStats({
-        totalInstructors: instRes.count ?? 0,
-        totalStudents: studRes.count ?? 0,
-        openSupportRequests: suppRes.count ?? 0,
-        activeInstructorsThisWeek: mergedInstructors.length
-      });
-
-      setActiveInstructors(mergedInstructors);
-
-      // Fetch Pending Claims
-      const { data: claimsData } = await supabase
-        .from("subscription_claims")
-        .select("*")
-        .in("status", ["pending", "auto_approved"])
-        .order("created_at", { ascending: false });
-
-      if (claimsData && claimsData.length > 0) {
-        const userIds = Array.from(new Set(claimsData.map(c => c.user_id)));
-        const { data: profilesData } = await supabase
-          .from("profiles")
-          .select("id, first_name, last_name, email")
-          .in("id", userIds);
-
-        const profileMap = new Map(profilesData?.map(p => [p.id, p]));
-        setPendingClaims(claimsData.map(claim => ({
-          ...claim,
-          profiles: profileMap.get(claim.user_id)
-        })));
-      } else {
-        setPendingClaims([]);
+  
+        // Process recent profiles for fallback
+        const recentProfilesDataProcessed: ActiveInstructor[] = (recentProfilesData || []).map(p => ({
+          id: p.id,
+          first_name: p.first_name,
+          last_name: p.last_name,
+          email: p.email,
+          last_active: p.updated_at,
+          activity_type: 'profile'
+        }));
+  
+        // Merge: bookings take priority, then profile updates
+        const mergedMap = new Map<string, ActiveInstructor>();
+        activeInstructorsData.forEach(inst => mergedMap.set(inst.id, inst));
+        recentProfilesDataProcessed.forEach(p => {
+          if (!mergedMap.has(p.id)) {
+            mergedMap.set(p.id, p);
+          }
+        });
+  
+        const mergedInstructors = Array.from(mergedMap.values()).sort(
+          (a, b) => new Date(b.last_active).getTime() - new Date(a.last_active).getTime()
+        );
+  
+        // Update stats with actual count
+        setStats(prev => ({
+          ...prev,
+          activeInstructorsThisWeek: mergedInstructors.length
+        }));
+        setActiveInstructors(mergedInstructors);
+  
+        // Process pending claims
+        if (claimsDataResData && claimsDataResData.length > 0) {
+          const userIds = Array.from(new Set(claimsDataResData.map(c => c.user_id)));
+          const { data: profilesData } = await supabase
+            .from("profiles")
+            .select("id, first_name, last_name, email")
+            .in("id", userIds);
+  
+          const profileMap = new Map(profilesData?.map(p => [p.id, p]));
+          setPendingClaims(claimsDataResData.map(claim => ({
+            ...claim,
+            profiles: profileMap.get(claim.user_id)
+          })));
+        } else {
+          setPendingClaims([]);
+        }
+  
+        // Process new signups
+        setNewSignups(signupDataResData || []);
+  
+        // Process pro members
+        if (proDataResData && proDataResData.length > 0) {
+          const proUserIds = proDataResData.map(p => p.id);
+          const { data: proClaims } = await supabase
+            .from("subscription_claims")
+            .select("user_id, stripe_session_id")
+            .in("user_id", proUserIds)
+            .order("created_at", { ascending: false });
+  
+          const claimMap = new Map(proClaims?.map(c => [c.user_id, c.stripe_session_id]));
+          
+          setRecentProMembers(proDataResData.map(p => ({
+            ...p,
+            order_id: claimMap.get(p.id)
+          })));
+        } else {
+          setRecentProMembers([]);
+        }
+  
+      } catch (error: any) {
+        console.error("Error fetching owner dashboard data:", error);
+        showError("Failed to load platform statistics.");
+      } finally {
+        setIsLoading(false);
       }
-
-      // Fetch Last 10 Unsubscribed Signups
-      const { data: signupData } = await supabase
-        .from("profiles")
-        .select("id, first_name, last_name, email, updated_at, subscription_status")
-        .ilike("role", "instructor")
-        .eq("subscription_status", "unsubscribed")
-        .order("updated_at", { ascending: false })
-        .limit(10);
-      
-      setNewSignups(signupData || []);
-
-      // Fetch Last 10 Pro Members (Active or Lifetime)
-      const { data: proData, error: proError } = await supabase
-        .from("profiles")
-        .select("id, first_name, last_name, email, updated_at, subscription_status")
-        .in("subscription_status", ["active", "lifetime"])
-        .order("updated_at", { ascending: false })
-        .limit(10);
-      
-      if (proError) {
-        console.error("Error fetching pro members:", proError);
-      }
-
-      if (proData && proData.length > 0) {
-        const proUserIds = proData.map(p => p.id);
-        const { data: proClaims } = await supabase
-          .from("subscription_claims")
-          .select("user_id, stripe_session_id")
-          .in("user_id", proUserIds)
-          .order("created_at", { ascending: false });
-
-        const claimMap = new Map(proClaims?.map(c => [c.user_id, c.stripe_session_id]));
-        
-        setRecentProMembers(proData.map(p => ({
-          ...p,
-          order_id: claimMap.get(p.id)
-        })));
-      } else {
-        setRecentProMembers([]);
-      }
-
-    } catch (error: any) {
-      console.error("Error fetching owner dashboard data:", error);
-      showError("Failed to load platform statistics.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [user]);
+    }, [user]);
 
   useEffect(() => {
     if (!isSessionLoading) fetchOwnerData();
