@@ -653,20 +653,22 @@ export const processAICommand = async (text: string, userId: string, context?: a
     const isEarningsQuery = input.includes("earnings") || input.includes("income") || input.includes("revenue") || input.includes("made") || input.includes("profit");
 
     if (isAvailabilityQuery) {
-      const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
-      const weekEnd = endOfWeek(new Date(), { weekStartsOn: 1 });
+      const now = new Date();
+      // Search 4 weeks ahead by default, but prioritize slots from today onwards
+      const searchStart = startOfDay(now);
+      const searchEnd = addWeeks(now, 4);
 
       const { data: availableSlots } = await supabase
         .from("bookings")
         .select("id, start_time, end_time, lesson_type, duration_mins")
         .eq("user_id", userId)
         .eq("status", "available")
-        .gte("start_time", weekStart.toISOString())
-        .lte("start_time", weekEnd.toISOString())
+        .gte("start_time", searchStart.toISOString())
+        .lte("start_time", searchEnd.toISOString())
         .order("start_time", { ascending: true });
 
       if (!availableSlots || availableSlots.length === 0) {
-        return { success: true, message: "You don't have any free spaces available this week." };
+        return { success: true, message: "You don't have any free spaces available in the next 4 weeks. Add some availability gaps in your calendar to create bookable slots." };
       }
 
       // Compute duration for each slot (fallback to start/end diff if duration_mins is null)
