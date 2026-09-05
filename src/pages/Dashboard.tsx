@@ -275,49 +275,49 @@ const Dashboard: React.FC = () => {
   });
 
   const { data: serviceInfo } = useQuery({
-    queryKey: ['service-info', user?.id],
-    queryFn: async () => {
-      const { data: cars } = await supabase
-        .from("profiles")
-        .select("id, make, model, year, initial_mileage, service_interval_miles, acquisition_date")
-        .eq("id", user!.id);
-
-      if (!cars || cars.length === 0) return null;
-
-      const { data: allMileage } = await supabase
-        .from("car_mileage_entries")
-        .select("car_id, current_mileage, entry_date")
-        .eq("user_id", user!.id)
-        .order("entry_date", { ascending: false });
-
-      let minMiles: number | null = null;
-      let carName: string | null = null;
-      let predictedWeeks: number | null = null;
-
-      cars.forEach(car => {
-        if (car.service_interval_miles && car.service_interval_miles > 0) {
-          const latestEntry = allMileage?.find(m => m.car_id === car.id);
-          const currentMileage = latestEntry?.current_mileage || car.initial_mileage;
-          const milesUntil = ((Math.floor(currentMileage / car.service_interval_miles) + 1) * car.service_interval_miles) - currentMileage;
-          
-          const acquisitionDate = parseISO(car.acquisition_date);
-          const daysTracked = differenceInDays(new Date(), acquisitionDate);
-          const totalMilesDriven = currentMileage - car.initial_mileage;
-
-          if (minMiles === null || milesUntil < minMiles) {
-            minMiles = milesUntil;
-            carName = `${car.make} ${car.model}`;
-            if (daysTracked > 0 && totalMilesDriven > 0) {
-              predictedWeeks = milesUntil / ((totalMilesDriven / daysTracked) * 7);
+      queryKey: ['service-info', user?.id],
+      queryFn: async () => {
+        const { data: cars } = await supabase
+          .from("cars")
+          .select("id, make, model, year, initial_mileage, service_interval_miles, acquisition_date")
+          .eq("user_id", user!.id);
+  
+        if (!cars || cars.length === 0) return null;
+  
+        const { data: allMileage } = await supabase
+          .from("car_mileage_entries")
+          .select("car_id, current_mileage, entry_date")
+          .eq("user_id", user!.id)
+          .order("entry_date", { ascending: false });
+  
+        let minMiles: number | null = null;
+        let carName: string | null = null;
+        let predictedWeeks: number | null = null;
+  
+        cars.forEach(car => {
+          if (car.service_interval_miles && car.service_interval_miles > 0) {
+            const latestEntry = allMileage?.find(m => m.car_id === car.id);
+            const currentMileage = latestEntry?.current_mileage || car.initial_mileage;
+            const milesUntil = ((Math.floor(currentMileage / car.service_interval_miles) + 1) * car.service_interval_miles) - currentMileage;
+            
+            const acquisitionDate = parseISO(car.acquisition_date);
+            const daysTracked = differenceInDays(new Date(), acquisitionDate);
+            const totalMilesDriven = currentMileage - car.initial_mileage;
+  
+            if (minMiles === null || milesUntil < minMiles) {
+              minMiles = milesUntil;
+              carName = `${car.make} ${car.model}`;
+              if (daysTracked > 0 && totalMilesDriven > 0) {
+                predictedWeeks = milesUntil / ((totalMilesDriven / daysTracked) * 7);
+              }
             }
           }
-        }
-      });
-
-      return { minMiles, carName, predictedWeeks };
-    },
-    enabled: !!user && isInstructor,
-  });
+        });
+  
+        return { minMiles, carName, predictedWeeks };
+      },
+      enabled: !!user && isInstructor,
+    });
 
   const { data: prePaidInfo } = useQuery({
     queryKey: ['prepaid-info', user?.id],

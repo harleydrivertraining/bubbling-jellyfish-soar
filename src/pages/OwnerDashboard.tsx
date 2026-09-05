@@ -75,7 +75,8 @@ interface ActiveInstructor {
   first_name: string;
   last_name: string;
   email: string;
-  updated_at: string;
+  last_active: string;
+  activity_type: 'booking' | 'profile' | 'signup';
 }
 
 const OwnerDashboard: React.FC = () => {
@@ -97,29 +98,77 @@ const OwnerDashboard: React.FC = () => {
     try {
       const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
 
-      const [instRes, activeRes, studRes, suppRes] = await Promise.all([
+      const [instRes, studRes, suppRes] = await Promise.all([
         supabase.from("profiles").select("id", { count: "exact", head: true }).ilike("role", "instructor"),
-        supabase.from("profiles").select("id", { count: "exact", head: true }).ilike("role", "instructor").gte("updated_at", weekStart.toISOString()),
         supabase.from("students").select("id", { count: "exact", head: true }),
         supabase.from("support_messages").select("id", { count: "exact", head: true }).eq("status", "open")
       ]);
+
+      // Fetch instructors with bookings this week (real activity)
+      const { data: activeBookings } = await supabase
+        .from("bookings")
+        .select("user_id")
+        .gte("start_time", weekStart.toISOString())
+        .in("status", ["scheduled", "completed"]);
+
+      const activeInstructorIds = Array.from(new Set(activeBookings?.map(b => b.user_id) || []));
+
+      // Fetch profile data for active instructors
+      let activeInstructorsData: ActiveInstructor[] = [];
+      if (activeInstructorIds.length > 0) {
+        const { data: profilesData } = await supabase
+          .from("profiles")
+          .select("id, first_name, last_name, email, updated_at")
+          .in("id", activeInstructorIds)
+          .ilike("role", "instructor");
+
+        activeInstructorsData = (profilesData || []).map(p => ({
+          id: p.id,
+          first_name: p.first_name,
+          last_name: p.last_name,
+          email: p.email,
+          last_active: p.updated_at,
+          activity_type: 'booking'
+        }));
+      }
+
+      // Also include recently updated profiles (signups/profile updates) as fallback
+      const { data: recentProfiles } = await supabase
+        .from("profiles")
+        .select("id, first_name, last_name, email, updated_at")
+        .ilike("role", "instructor")
+        .gte("updated_at", weekStart.toISOString())
+        .order("updated_at", { ascending: false })
+        .limit(20);
+
+      // Merge: bookings take priority, then profile updates
+      const mergedMap = new Map<string, ActiveInstructor>();
+      activeInstructorsData.forEach(inst => mergedMap.set(inst.id, inst));
+      (recentProfiles || []).forEach(p => {
+        if (!mergedMap.has(p.id)) {
+          mergedMap.set(p.id, {
+            id: p.id,
+            first_name: p.first_name,
+            last_name: p.last_name,
+            email: p.email,
+            last_active: p.updated_at,
+            activity_type: 'profile'
+          });
+        }
+      });
+
+      const mergedInstructors = Array.from(mergedMap.values()).sort(
+        (a, b) => new Date(b.last_active).getTime() - new Date(a.last_active).getTime()
+      );
 
       setStats({
         totalInstructors: instRes.count ?? 0,
         totalStudents: studRes.count ?? 0,
         openSupportRequests: suppRes.count ?? 0,
-        activeInstructorsThisWeek: activeRes.count ?? 0
+        activeInstructorsThisWeek: mergedInstructors.length
       });
 
-      // Fetch active instructors list
-      const { data: activeInstructorsData } = await supabase
-        .from("profiles")
-        .select("id, first_name, last_name, email, updated_at")
-        .ilike("role", "instructor")
-        .gte("updated_at", weekStart.toISOString())
-        .order("updated_at", { ascending: false });
-
-      setActiveInstructors(activeInstructorsData || []);
+      setActiveInstructors(mergedInstructors);
 
       // Fetch Pending Claims
       const { data: claimsData } = await supabase
@@ -426,7 +475,7 @@ const OwnerDashboard: React.FC = () => {
                       <li key={instructor.id} className="flex items-center justify-between text-muted-foreground hover:text-foreground transition-colors">
                         <span className="truncate pr-2">{instructor.first_name} {instructor.last_name}</span>
                         <span className="text-[9px] font-mono text-muted-foreground/60 whitespace-nowrap">
-                          {format(new Date(instructor.updated_at), "MMM d, p")}
+                          {instructor.activity_type === 'booking' ? 'Active' : 'Signed up'} · {format(new Date(instructor.last_active), "MMM d, p")}
                         </span>
                       </li>
                     ))}
