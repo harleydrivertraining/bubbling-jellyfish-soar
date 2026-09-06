@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Button } from "@/components/ui/button";
@@ -21,9 +21,14 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/auth/SessionContextProvider";
 import { showSuccess, showError } from "@/utils/toast";
-import { Globe, ExternalLink, Copy, Loader2, ShieldCheck, Car, Upload, X, CalendarDays } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Globe, ExternalLink, Copy, Loader2, ShieldCheck, Car, Upload, X, CalendarDays, MessageSquareQuote, Plus, Trash2 } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
+const testimonialSchema = z.object({
+  name: z.string().trim().min(1, "Add the student's name").max(60),
+  text: z.string().trim().min(1, "Add their testimonial").max(300)
+});
 
 const formSchema = z.object({
   is_public: z.boolean().default(false),
@@ -32,6 +37,7 @@ const formSchema = z.object({
   public_slug: z.string().min(3, "Slug must be at least 3 characters").regex(/^[a-z0-9-]+$/, "Only lowercase letters, numbers, and hyphens allowed").optional().nullable().or(z.literal("")),
   public_bio: z.string().max(500, "Bio must be under 500 characters").optional().nullable().or(z.literal("")),
   logo_url: z.string().optional().nullable().or(z.literal("")),
+  public_testimonials: z.array(testimonialSchema).max(3).default([]),
 });
 
 const PublicProfileSettings = () => {
@@ -49,7 +55,12 @@ const PublicProfileSettings = () => {
       public_slug: "",
       public_bio: "",
       logo_url: "",
+      public_testimonials: [],
     },
+  });
+  const { fields: testimonialFields, append: appendTestimonial, remove: removeTestimonial } = useFieldArray({
+    control: form.control,
+    name: "public_testimonials"
   });
 
   useEffect(() => {
@@ -71,6 +82,7 @@ const PublicProfileSettings = () => {
           public_slug: data.public_slug || "",
           public_bio: data.public_bio || "",
           logo_url: data.logo_url || "",
+          public_testimonials: Array.isArray(data.public_testimonials) ? data.public_testimonials : [],
         });
       }
       setIsLoading(false);
@@ -128,6 +140,7 @@ const PublicProfileSettings = () => {
           public_slug: values.public_slug?.trim() || null,
           public_bio: values.public_bio?.trim() || null,
           logo_url: values.logo_url || null,
+          public_testimonials: values.public_testimonials,
         })
         .eq("id", user!.id);
 
@@ -320,10 +333,10 @@ const PublicProfileSettings = () => {
                     <FormItem>
                       <FormLabel>Public Bio</FormLabel>
                       <FormControl>
-                        <Textarea 
-                          placeholder="Tell potential students about your experience, car, and teaching style..." 
+                        <Textarea
+                          placeholder="Tell potential students about your experience, car, and teaching style..."
                           className="min-h-[100px]"
-                          {...field} 
+                          {...field}
                           value={field.value || ""}
                         />
                       </FormControl>
@@ -331,6 +344,64 @@ const PublicProfileSettings = () => {
                     </FormItem>
                   )}
                 />
+
+                <div className="space-y-4 rounded-xl border bg-background p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <Label className="flex items-center gap-2 font-bold">
+                        <MessageSquareQuote className="h-4 w-4 text-primary" /> Student Testimonials
+                      </Label>
+                      <p className="mt-1 text-[10px] text-muted-foreground">Add up to three genuine comments to build trust on your public page.</p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={testimonialFields.length >= 3}
+                      onClick={() => appendTestimonial({ name: "", text: "" })}
+                    >
+                      <Plus className="mr-1.5 h-3.5 w-3.5" /> Add
+                    </Button>
+                  </div>
+
+                  {testimonialFields.length === 0 ? (
+                    <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
+                      No testimonials added yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {testimonialFields.map((testimonial, index) => (
+                        <div key={testimonial.id} className="space-y-3 rounded-lg border bg-muted/20 p-3">
+                          <div className="flex items-center gap-2">
+                            <FormField
+                              control={form.control}
+                              name={`public_testimonials.${index}.name`}
+                              render={({ field }) => (
+                                <FormItem className="flex-1">
+                                  <FormControl><Input placeholder="Student name" {...field} /></FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                            <Button type="button" variant="ghost" size="icon" className="text-destructive" onClick={() => removeTestimonial(index)}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                          <FormField
+                            control={form.control}
+                            name={`public_testimonials.${index}.text`}
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormControl><Textarea className="min-h-20" placeholder="What did they say about learning with you?" {...field} /></FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </CardContent>

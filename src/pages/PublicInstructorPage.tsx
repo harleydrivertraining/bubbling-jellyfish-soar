@@ -22,18 +22,22 @@ import {
   differenceInMinutes,
   isSameDay
 } from "date-fns";
-import { 
-  Car, 
-  CalendarDays, 
-  PoundSterling, 
-  Clock, 
-  AlertTriangle, 
+import {
+  Car,
+  CalendarDays,
+  PoundSterling,
+  Clock,
+  AlertTriangle,
   Info,
   Ban,
   GraduationCap,
   ChevronRight,
   EyeOff,
-  Timer
+  Timer,
+  MessageSquareQuote,
+  Star,
+  Check,
+  ShieldCheck
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -286,11 +290,14 @@ const PublicInstructorPage = () => {
 
   const showPrices = instructor?.show_prices_on_booking ?? true;
 
+  const testimonials: Array<{ name: string; text: string }> =
+    Array.isArray(instructor?.public_testimonials) ? instructor.public_testimonials : [];
+
   return (
     <div className="min-h-screen bg-slate-50/50 pb-20">
       <div className="max-w-5xl mx-auto p-4 sm:p-8 space-y-8">
         <div className="bg-white rounded-3xl border shadow-sm overflow-hidden">
-          <div className="h-32 bg-primary/5 border-b" />
+          <div className="h-32 bg-gradient-to-r from-primary/10 via-primary/5 to-primary/10 border-b" />
           <div className="px-6 pb-8 -mt-12 flex flex-col sm:flex-row items-center sm:items-end gap-6">
             <div className="h-24 w-24 rounded-2xl bg-white border-4 border-white shadow-md flex items-center justify-center overflow-hidden shrink-0">
               {instructor.logo_url ? (
@@ -321,7 +328,7 @@ const PublicInstructorPage = () => {
                 className={cn(
                   "flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all",
                   (!isCustomDuration && filterDuration === mins)
-                    ? "border-primary bg-primary/5 shadow-sm" 
+                    ? "border-primary bg-primary/5 shadow-sm"
                     : "border-muted bg-card hover:border-muted-foreground/30"
                 )}
               >
@@ -340,7 +347,7 @@ const PublicInstructorPage = () => {
               className={cn(
                 "flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all",
                 isCustomDuration
-                  ? "border-primary bg-primary/5 shadow-sm" 
+                  ? "border-primary bg-primary/5 shadow-sm"
                   : "border-muted bg-card hover:border-muted-foreground/30"
               )}
             >
@@ -355,9 +362,9 @@ const PublicInstructorPage = () => {
             <div className="mt-4 flex items-center gap-3 p-4 bg-white border rounded-2xl max-w-xs animate-in slide-in-from-top-2 duration-200">
               <div className="space-y-1 flex-1">
                 <Label className="text-[10px] font-bold uppercase text-muted-foreground">Minutes</Label>
-                <Input 
-                  type="number" 
-                  value={customMinutes} 
+                <Input
+                  type="number"
+                  value={customMinutes}
                   onChange={(e) => setCustomMinutes(e.target.value)}
                   className="h-10 font-bold"
                   min="15"
@@ -412,6 +419,56 @@ const PublicInstructorPage = () => {
                 </CardContent>
               </Card>
             )}
+
+            <Card className="border-none shadow-sm overflow-hidden">
+              <CardHeader className="bg-emerald-600 text-white pb-4">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <ShieldCheck className="h-5 w-5" /> Why Choose Me
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 space-y-3">
+                {[
+                  { label: "Qualified Instructor", desc: "Fully certified and experienced" },
+                  { label: "Flexible Scheduling", desc: "Book at times that suit you" },
+                  { label: "Patient Teaching", desc: "Learn at your own pace" },
+                  { label: "Modern Vehicle", desc: "Comfortable and safe car" }
+                ].map((item, i) => (
+                  <div key={i} className="flex items-start gap-3 p-3 bg-emerald-50 rounded-xl border border-emerald-100">
+                    <div className="h-8 w-8 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
+                      <Check className="h-4 w-4 text-emerald-600" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-emerald-800">{item.label}</p>
+                      <p className="text-xs text-emerald-600">{item.desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            {testimonials.length > 0 && (
+              <Card className="border-none shadow-sm overflow-hidden">
+                <CardHeader className="bg-amber-500 text-white pb-4">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Star className="h-5 w-5" /> Student Reviews
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 space-y-4">
+                  {testimonials.map((t, i) => (
+                    <div key={i} className="relative p-4 bg-amber-50 rounded-xl border border-amber-100">
+                      <MessageSquareQuote className="absolute -top-2 -left-1 h-5 w-5 text-amber-300" />
+                      <div className="flex gap-0.5 mb-2">
+                        {[1,2,3,4,5].map(s => (
+                          <Star key={s} className="h-3 w-3 fill-amber-400 text-amber-400" />
+                        ))}
+                      </div>
+                      <p className="text-sm text-muted-foreground leading-relaxed italic">"{t.text}"</p>
+                      <p className="mt-3 text-xs font-black text-amber-600 uppercase tracking-wide">— {t.name}</p>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
           </div>
 
           <div className="lg:col-span-2 space-y-8">
@@ -442,16 +499,20 @@ const PublicInstructorPage = () => {
                           </div>
                           <div className="h-px flex-1 bg-muted" />
                         </div>
-                        <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                           {data.slots.map((slot, i) => (
-                            <div key={i} className="flex items-center justify-between p-4 bg-muted/30 rounded-xl border border-muted hover:bg-muted/50 transition-colors group">
-                              <div className="min-w-0">
+                            <div key={i} className="flex flex-col items-start justify-between p-4 bg-muted/30 rounded-xl border border-muted hover:bg-muted/50 hover:border-primary/30 transition-all group">
+                              <div className="min-w-0 mb-3">
                                 <p className="font-bold text-sm text-primary">{format(parseISO(slot.start_time), "EEEE, do")}</p>
                                 <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1 font-medium">
                                   <Clock className="h-3 w-3" /> {format(parseISO(slot.start_time), "p")} — {format(parseISO(slot.end_time), "p")}
                                 </p>
                               </div>
-                              <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-1 transition-transform" />
+                              <div className="w-full flex items-center justify-end">
+                                <span className="text-xs font-bold text-primary/70 bg-primary/5 px-3 py-1.5 rounded-full">
+                                  {effectiveDuration}m
+                                </span>
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -517,6 +578,23 @@ const PublicInstructorPage = () => {
                     ))}
                   </div>
                 )}
+              </CardContent>
+            </Card>
+
+            <Card className="border-none shadow-sm overflow-hidden bg-gradient-to-br from-primary to-primary/80 text-white">
+              <CardContent className="p-8 text-center">
+                <h2 className="text-2xl font-black mb-3">Ready to Book a Lesson?</h2>
+                <p className="text-primary-foreground/80 mb-6 max-w-md mx-auto">
+                  Choose your preferred lesson duration from the options above, then contact {instructor.first_name} directly to secure your slot.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                  <Button size="lg" className="bg-white text-primary hover:bg-primary/10 font-bold">
+                    Contact Instructor
+                  </Button>
+                  <Button variant="outline" size="lg" className="border-white/30 text-white hover:bg-white/10 font-bold">
+                    View Full Schedule
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           </div>
