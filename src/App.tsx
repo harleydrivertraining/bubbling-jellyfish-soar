@@ -49,6 +49,7 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const PublicInstructorPage = lazy(() => import("./pages/PublicInstructorPage"));
 const PublicProfileManagement = lazy(() => import("./pages/PublicProfileManagement"));
 const EmbedRestrictions = lazy(() => import("./pages/EmbedRestrictions"));
+const SubmitReviewPage = lazy(() => import("./pages/SubmitReviewPage"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -91,21 +92,22 @@ const AppContent = () => {
         <Route path="/signup-success" element={<SignupSuccess />} />
         
         {/* Public Instructor Route */}
-        <Route path="/instructor/:identifier" element={<PublicInstructorPage />} />
+                <Route path="/instructor/:identifier" element={<PublicInstructorPage />} />
+                <Route path="/instructor/:identifier/review" element={<SubmitReviewPage />} />
         
-        {/* Embed Route */}
-        <Route path="/embed/restrictions/:identifier" element={<EmbedRestrictions />} />
-
-        <Route path="/" element={<Layout />}>
-          <Route index element={<Dashboard />} />
-          <Route path="subscription" element={<Subscription />} />
-          <Route path="students" element={<Students />} />
-          <Route path="students/:studentId" element={<StudentProfile />} />
-          <Route path="schedule" element={<Schedule />} />
-          <Route path="lessons" element={<Lessons />} />
-          <Route path="lesson-notes" element={<LessonNotes />} />
-          <Route path="student-targets" element={<StudentTargets />} />
-          <Route path="progress" element={<Progress />} />
+                {/* Embed Route */}
+                <Route path="/embed/restrictions/:identifier" element={<EmbedRestrictions />} />
+        
+                <Route path="/" element={<Layout />}>
+                  <Route index element={<Dashboard />} />
+                  <Route path="subscription" element={<Subscription />} />
+                  <Route path="students" element={<Students />} />
+                  <Route path="students/:studentId" element={<StudentProfile />} />
+                  <Route path="schedule" element={<Schedule />} />
+                  <Route path="lessons" element={<Lessons />} />
+                  <Route path="lesson-notes" element={<LessonNotes />} />
+                  <Route path="student-targets" element={<StudentTargets />} />
+                  <Route path="progress" element={<Progress />} />
           <Route path="progress/:studentId" element={<StudentProgressDetail />} />
           <Route path="progress-report" element={<StudentProgressReport />} />
           <Route path="pupil-self-assessments" element={<StudentSelfAssessments />} />

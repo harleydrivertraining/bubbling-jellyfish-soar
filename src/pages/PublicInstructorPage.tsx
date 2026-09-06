@@ -582,21 +582,29 @@ const PublicInstructorPage = () => {
             </Card>
 
             <Card className="border-none shadow-sm overflow-hidden bg-gradient-to-br from-primary to-primary/80 text-white">
-              <CardContent className="p-8 text-center">
-                <h2 className="text-2xl font-black mb-3">Ready to Book a Lesson?</h2>
-                <p className="text-primary-foreground/80 mb-6 max-w-md mx-auto">
-                  Choose your preferred lesson duration from the options above, then contact {instructor.first_name} directly to secure your slot.
-                </p>
-                <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                  <Button size="lg" className="bg-white text-primary hover:bg-primary/10 font-bold">
-                    Contact Instructor
-                  </Button>
-                  <Button variant="outline" size="lg" className="border-white/30 text-white hover:bg-white/10 font-bold">
-                    View Full Schedule
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+                          <CardContent className="p-8 text-center">
+                            <h2 className="text-2xl font-black mb-3">Ready to Book a Lesson?</h2>
+                            <p className="text-primary-foreground/80 mb-6 max-w-md mx-auto">
+                              Choose your preferred lesson duration from the options above, then contact {instructor.first_name} directly to secure your slot.
+                            </p>
+                            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                              <Button size="lg" className="bg-white text-primary hover:bg-primary/10 font-bold">
+                                Contact Instructor
+                              </Button>
+                              <Button variant="outline" size="lg" className="border-white/30 text-white hover:bg-white/10 font-bold">
+                                View Full Schedule
+                              </Button>
+                              <Button
+                                asChild
+                                variant="outline"
+                                size="lg"
+                                className="border-white/30 text-white hover:bg-white/10 font-bold"
+                              >
+                                <Link to={`/instructor/${identifier}/review`}>Leave a Review</Link>
+                              </Button>
+                            </div>
+                          </CardContent>
+                        </Card>
           </div>
         </div>
       </div>
