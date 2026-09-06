@@ -730,39 +730,128 @@ export const processAICommand = async (text: string, userId: string, context?: a
         }
       }
 
-      const { data: availableSlots, error: availabilityError } = await supabase
-        .from("bookings")
-        .select("id, start_time, end_time, lesson_type")
-        .eq("user_id", userId)
-        .eq("status", "available")
-        .gte("start_time", searchStart.toISOString())
-        .lte("start_time", searchEnd.toISOString())
-        .order("start_time", { ascending: true });
+      const [bookingsResult, profileResult] = await Promise.all([
+        supabase
+          .from("bookings")
+          .select("id, start_time, end_time, status")
+          .eq("user_id", userId)
+          .neq("status", "cancelled")
+          .lt("start_time", searchEnd.toISOString())
+          .gt("end_time", searchStart.toISOString())
+          .order("start_time", { ascending: true }),
+        supabase.from("profiles").select("*").eq("id", userId).single()
+      ]);
 
-      if (availabilityError) {
-        return { success: false, message: `I couldn't check your free spaces: ${availabilityError.message}` };
+      if (bookingsResult.error) {
+        return { success: false, message: `I couldn't check your diary: ${bookingsResult.error.message}` };
+      }
+      if (profileResult.error) {
+        return { success: false, message: `I couldn't load your working hours: ${profileResult.error.message}` };
       }
 
       const requestedDuration = getRequestedDuration(input);
+      const lessonDuration = requestedDuration || 60;
+      const profile = profileResult.data;
+      const workingHours = profile?.working_hours || {};
+      const intervalMinutes = Math.max(15, profile?.booking_interval_mins || 30);
+      const bufferMinutes = Math.max(0, profile?.booking_buffer_mins || 0);
+      const fallbackStartHour = profile?.calendar_start_hour ?? 9;
+      const fallbackEndHour = profile?.calendar_end_hour ?? 18;
+      const allBookings = bookingsResult.data || [];
+
+      type TimeWindow = { start: number; end: number };
+      const availabilityWindows: TimeWindow[] = [];
+      const busyWindows: TimeWindow[] = allBookings
+        .filter(booking => booking.status !== "available")
+        .map(booking => ({
+          start: parseISO(booking.start_time).getTime() - bufferMinutes * 60000,
+          end: parseISO(booking.end_time).getTime() + bufferMinutes * 60000
+        }));
+
+      for (let day = startOfDay(searchStart); day <= searchEnd; day = addDays(day, 1)) {
+        const dayNumber = day.getDay().toString();
+        const configuredHours = workingHours[dayNumber];
+        const dayHours = configuredHours || {
+          active: day.getDay() >= 1 && day.getDay() <= 5,
+          start: `${String(fallbackStartHour).padStart(2, "0")}:00`,
+          end: `${String(fallbackEndHour).padStart(2, "0")}:00`
+        };
+
+        if (!dayHours.active) continue;
+
+        const parseWorkingTime = (value: string | number | undefined, fallbackHour: number) => {
+          if (typeof value === "number") return [value, 0];
+          const [hours, minutes] = (value || `${fallbackHour}:00`).split(":").map(Number);
+          return [hours, minutes || 0];
+        };
+        const [startHour, startMinute] = parseWorkingTime(dayHours.start, fallbackStartHour);
+        const [endHour, endMinute] = parseWorkingTime(dayHours.end, fallbackEndHour);
+        availabilityWindows.push({
+          start: setMinutes(setHours(startOfDay(day), startHour), startMinute).getTime(),
+          end: setMinutes(setHours(startOfDay(day), endHour), endMinute).getTime()
+        });
+      }
+
+      allBookings
+        .filter(booking => booking.status === "available")
+        .forEach(booking => availabilityWindows.push({
+          start: parseISO(booking.start_time).getTime(),
+          end: parseISO(booking.end_time).getTime()
+        }));
+
+      const mergedAvailability = availabilityWindows
+        .filter(window => window.end > window.start)
+        .sort((a, b) => a.start - b.start)
+        .reduce<TimeWindow[]>((merged, window) => {
+          const previous = merged[merged.length - 1];
+          if (previous && window.start <= previous.end) {
+            previous.end = Math.max(previous.end, window.end);
+          } else {
+            merged.push({ ...window });
+          }
+          return merged;
+        }, []);
+
+      const durationMs = lessonDuration * 60000;
+      const intervalMs = intervalMinutes * 60000;
+      const earliestStart = Math.max(Date.now(), searchStart.getTime());
+      const calculatedSlots: Array<{ start_time: string; end_time: string; computedDuration: number }> = [];
+
+      for (const window of mergedAvailability) {
+        const windowStart = Math.max(window.start, earliestStart);
+        let candidateStart = Math.ceil(windowStart / intervalMs) * intervalMs;
+        const usableEnd = Math.min(window.end, searchEnd.getTime());
+
+        while (candidateStart + durationMs <= usableEnd && calculatedSlots.length < 40) {
+          const candidateEnd = candidateStart + durationMs;
+          const clashes = busyWindows.some(busy => candidateStart < busy.end && candidateEnd > busy.start);
+          if (!clashes) {
+            calculatedSlots.push({
+              start_time: new Date(candidateStart).toISOString(),
+              end_time: new Date(candidateEnd).toISOString(),
+              computedDuration: lessonDuration
+            });
+          }
+          candidateStart += intervalMs;
+        }
+        if (calculatedSlots.length >= 40) break;
+      }
+
       const hasRequestedClockTime = /\bat\s+\d{1,2}(?::|\.)?\d{0,2}\s*(?:am|pm)?\b|\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(input);
       const requestedDateTime = parseDateTime(input);
       const requestedTime = hasRequestedClockTime
         ? { hours: requestedDateTime.date.getHours(), minutes: requestedDateTime.date.getMinutes() }
         : null;
 
-      const matchingSlots = (availableSlots || [])
-        .map(slot => ({
-          ...slot,
-          computedDuration: differenceInMinutes(new Date(slot.end_time), new Date(slot.start_time))
-        }))
-        .filter(slot => requestedDuration === null || slot.computedDuration === requestedDuration)
+      const matchingSlots = calculatedSlots
         .filter(slot => {
           if (!requestedTime) return true;
           const start = parseISO(slot.start_time);
           return start.getHours() === requestedTime.hours && start.getMinutes() === requestedTime.minutes;
-        });
+        })
+        .slice(0, 20);
 
-      const durationLabel = requestedDuration === null ? "" : ` ${formatDuration(requestedDuration)}`;
+      const durationLabel = ` ${formatDuration(lessonDuration)}`;
       if (matchingSlots.length === 0) {
         return {
           success: true,
@@ -781,23 +870,10 @@ export const processAICommand = async (text: string, userId: string, context?: a
         };
       }
 
-      const slotsByDuration = new Map<number, typeof matchingSlots>();
-      matchingSlots.forEach(slot => {
-        const group = slotsByDuration.get(slot.computedDuration) || [];
-        group.push(slot);
-        slotsByDuration.set(slot.computedDuration, group);
-      });
-
       let message = `Here are your${durationLabel} free lesson spaces ${rangeLabel}:\n\n`;
-      Array.from(slotsByDuration.entries())
-        .sort(([durationA], [durationB]) => durationA - durationB)
-        .forEach(([duration, slots]) => {
-          if (requestedDuration === null) message += `**${formatDuration(duration)} lessons:**\n`;
-          slots.forEach(slot => {
-            message += `  • ${format(parseISO(slot.start_time), "EEE, MMM do")} at ${format(parseISO(slot.start_time), "p")}\n`;
-          });
-          message += "\n";
-        });
+      matchingSlots.forEach(slot => {
+        message += `  • ${format(parseISO(slot.start_time), "EEE, MMM do")} at ${format(parseISO(slot.start_time), "p")}\n`;
+      });
 
       return { success: true, message: message.trim(), actionTaken: "query_availability" };
     }
