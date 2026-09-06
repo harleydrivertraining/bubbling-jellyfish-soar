@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -16,12 +16,12 @@ import { cn } from "@/lib/utils";
 
 const SubmitReviewPage = () => {
   const { identifier } = useParams<{ identifier: string }>();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   
   const [formData, setFormData] = useState({
     name: "",
-    text: ""
+    text: "",
+    rating: 5
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   
@@ -70,29 +70,23 @@ const SubmitReviewPage = () => {
     enabled: !!instructor?.id
   });
 
-  const canSubmitReview = () => {
-    if (!instructor) return false;
-    if (existingTestimonials.length >= 3) return false;
-    return true;
-  };
-
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
     
     if (!formData.name.trim()) {
       newErrors.name = "Name is required";
-    } else if (formData.name.length < 1) {
-      newErrors.name = "Name must be at least 1 character";
     } else if (formData.name.length > 60) {
       newErrors.name = "Name must be under 60 characters";
     }
     
     if (!formData.text.trim()) {
       newErrors.text = "Review text is required";
-    } else if (formData.text.length < 1) {
-      newErrors.text = "Review must be at least 1 character";
     } else if (formData.text.length > 300) {
       newErrors.text = "Review must be under 300 characters";
+    }
+    
+    if (formData.rating < 1 || formData.rating > 5) {
+      newErrors.rating = "Please select a rating";
     }
     
     setErrors(newErrors);
@@ -106,7 +100,8 @@ const SubmitReviewPage = () => {
       const currentTestimonials = existingTestimonials || [];
       const newTestimonial = {
         name: formData.name.trim(),
-        text: formData.text.trim()
+        text: formData.text.trim(),
+        rating: formData.rating
       };
       
       const updatedTestimonials = [...currentTestimonials, newTestimonial];
@@ -122,7 +117,6 @@ const SubmitReviewPage = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['public-instructor', identifier] });
       queryClient.invalidateQueries({ queryKey: ['instructor-testimonials', instructor?.id] });
-      navigate(`/instructors/${identifier}`);
     },
     onError: (error) => {
       console.error("Error submitting review:", error);
@@ -136,10 +130,17 @@ const SubmitReviewPage = () => {
     }
   };
 
-  const handleInputChange = (field: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setFormData(prev => ({ ...prev, [field]: e.target.value }));
+  const handleInputChange = (field: string) => (evt: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setFormData(prev => ({ ...prev, [field]: evt.target.value }));
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: "" }));
+    }
+  };
+
+  const handleRatingClick = (rating: number) => {
+    setFormData(prev => ({ ...prev, rating }));
+    if (errors.rating) {
+      setErrors(prev => ({ ...prev, rating: "" }));
     }
   };
 
@@ -169,16 +170,18 @@ const SubmitReviewPage = () => {
     );
   }
 
-  if (!canSubmitReview()) {
+  if (submitReviewMutation.isSuccess) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
-        <Check className="h-16 w-16 text-green-500 mb-4" />
-        <h1 className="text-2xl font-bold">Reviews Full</h1>
+        <div className="h-16 w-16 rounded-full bg-green-100 flex items-center justify-center mb-4">
+          <Check className="h-8 w-8 text-green-600" />
+        </div>
+        <h1 className="text-2xl font-bold text-green-600">Thank You!</h1>
         <p className="text-muted-foreground mt-2">
-          This instructor already has 3 reviews. Thank you for your interest!
+          Your review has been submitted successfully.
         </p>
-        <Button asChild variant="outline" className="mt-6">
-          <Link to={`/instructor/${identifier}`}>View Instructor Profile</Link>
+        <Button asChild className="mt-6">
+          <Link to={`/instructor/${identifier}`}>Back to Profile</Link>
         </Button>
       </div>
     );
@@ -216,12 +219,46 @@ const SubmitReviewPage = () => {
                 </p>
                 <div className="mt-3 flex items-center gap-2">
                   <Badge variant="secondary" className="text-xs">
-                    {existingTestimonials.length}/3 reviews
+                    {existingTestimonials.length} reviews
                   </Badge>
-                  <span className="text-xs text-muted-foreground">
-                    {3 - existingTestimonials.length} spots remaining
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <Label className="text-sm font-medium">
+                  Your Rating <span className="text-red-500">*</span>
+                </Label>
+                <div className="flex items-center gap-2">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => handleRatingClick(star)}
+                      className="p-1 transition-transform hover:scale-110 focus:outline-none"
+                    >
+                      <Star
+                        className={cn(
+                          "h-10 w-10 transition-colors",
+                          star <= formData.rating
+                            ? "fill-amber-400 text-amber-400"
+                            : "fill-slate-200 text-slate-300"
+                        )}
+                      />
+                    </button>
+                  ))}
+                  <span className="ml-2 text-sm text-muted-foreground font-medium">
+                    {formData.rating === 5 && "Excellent"}
+                    {formData.rating === 4 && "Very Good"}
+                    {formData.rating === 3 && "Good"}
+                    {formData.rating === 2 && "Fair"}
+                    {formData.rating === 1 && "Poor"}
                   </span>
                 </div>
+                {errors.rating && (
+                  <p className="text-sm text-red-500 flex items-center gap-1">
+                    <AlertCircle className="h-3 w-3" /> {errors.rating}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -282,8 +319,7 @@ const SubmitReviewPage = () => {
                     <ul className="text-xs text-blue-700 mt-1 space-y-1">
                       <li>• Be honest and respectful</li>
                       <li>• Share specific experiences</li>
-                      <li>• Your name will be displayed publicly</li>
-                      <li>• Reviews are moderated before publishing</li>
+                      <li>• Your name and rating will be displayed publicly</li>
                     </ul>
                   </div>
                 </div>

@@ -290,8 +290,12 @@ const PublicInstructorPage = () => {
 
   const showPrices = instructor?.show_prices_on_booking ?? true;
 
-  const testimonials: Array<{ name: string; text: string }> =
+  const testimonials: Array<{ name: string; text: string; rating?: number }> =
     Array.isArray(instructor?.public_testimonials) ? instructor.public_testimonials : [];
+
+  const averageRating = testimonials.length > 0
+    ? testimonials.reduce((sum, t) => sum + (t.rating || 5), 0) / testimonials.length
+    : 0;
 
   return (
     <div className="min-h-screen bg-slate-50/50 pb-20">
@@ -451,21 +455,40 @@ const PublicInstructorPage = () => {
                 <CardHeader className="bg-amber-500 text-white pb-4">
                   <CardTitle className="text-lg flex items-center gap-2">
                     <Star className="h-5 w-5" /> Student Reviews
+                    {averageRating > 0 && (
+                      <span className="ml-2 text-sm font-normal opacity-80">
+                        ({averageRating.toFixed(1)}/5.0)
+                      </span>
+                    )}
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="p-4 space-y-4">
-                  {testimonials.map((t, i) => (
-                    <div key={i} className="relative p-4 bg-amber-50 rounded-xl border border-amber-100">
-                      <MessageSquareQuote className="absolute -top-2 -left-1 h-5 w-5 text-amber-300" />
-                      <div className="flex gap-0.5 mb-2">
-                        {[1,2,3,4,5].map(s => (
-                          <Star key={s} className="h-3 w-3 fill-amber-400 text-amber-400" />
-                        ))}
+                <CardContent className="p-4">
+                  <div className="h-64 overflow-y-auto space-y-3 pr-2 scrollbar-thin scrollbar-thumb-amber-300 scrollbar-track-amber-50">
+                    {testimonials.map((t, i) => (
+                      <div key={i} className="relative p-4 bg-amber-50 rounded-xl border border-amber-100">
+                        <div className="flex items-center gap-1 mb-2">
+                          {[1,2,3,4,5].map(s => (
+                            <Star
+                              key={s}
+                              className={cn(
+                                "h-3.5 w-3.5",
+                                s <= (t.rating || 5)
+                                  ? "fill-amber-400 text-amber-400"
+                                  : "fill-slate-200 text-slate-300"
+                              )}
+                            />
+                          ))}
+                        </div>
+                        <p className="text-sm text-muted-foreground leading-relaxed italic">"{t.text}"</p>
+                        <p className="mt-2 text-xs font-black text-amber-700 uppercase tracking-wide">
+                          — {t.name}
+                        </p>
                       </div>
-                      <p className="text-sm text-muted-foreground leading-relaxed italic">"{t.text}"</p>
-                      <p className="mt-3 text-xs font-black text-amber-600 uppercase tracking-wide">— {t.name}</p>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-3 text-center">
+                    {testimonials.length} review{testimonials.length !== 1 ? 's' : ''}
+                  </p>
                 </CardContent>
               </Card>
             )}

@@ -27,7 +27,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const testimonialSchema = z.object({
   name: z.string().trim().min(1, "Add the student's name").max(60),
-  text: z.string().trim().min(1, "Add their testimonial").max(300)
+  text: z.string().trim().min(1, "Add their testimonial").max(300),
+  rating: z.number().min(1).max(5).optional()
 });
 
 const formSchema = z.object({
@@ -37,7 +38,7 @@ const formSchema = z.object({
   public_slug: z.string().min(3, "Slug must be at least 3 characters").regex(/^[a-z0-9-]+$/, "Only lowercase letters, numbers, and hyphens allowed").optional().nullable().or(z.literal("")),
   public_bio: z.string().max(500, "Bio must be under 500 characters").optional().nullable().or(z.literal("")),
   logo_url: z.string().optional().nullable().or(z.literal("")),
-  public_testimonials: z.array(testimonialSchema).max(3).default([]),
+  public_testimonials: z.array(testimonialSchema).default([]),
 });
 
 const PublicProfileSettings = () => {
