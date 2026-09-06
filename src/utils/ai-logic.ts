@@ -732,7 +732,7 @@ export const processAICommand = async (text: string, userId: string, context?: a
 
       const { data: availableSlots, error: availabilityError } = await supabase
         .from("bookings")
-        .select("id, start_time, end_time, lesson_type, duration_mins")
+        .select("id, start_time, end_time, lesson_type")
         .eq("user_id", userId)
         .eq("status", "available")
         .gte("start_time", searchStart.toISOString())
@@ -753,7 +753,7 @@ export const processAICommand = async (text: string, userId: string, context?: a
       const matchingSlots = (availableSlots || [])
         .map(slot => ({
           ...slot,
-          computedDuration: slot.duration_mins || differenceInMinutes(new Date(slot.end_time), new Date(slot.start_time))
+          computedDuration: differenceInMinutes(new Date(slot.end_time), new Date(slot.start_time))
         }))
         .filter(slot => requestedDuration === null || slot.computedDuration === requestedDuration)
         .filter(slot => {
