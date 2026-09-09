@@ -58,6 +58,8 @@ interface InstructorProfile {
   subscription_status: string | null;
   subscription_expiry: string | null;
   role: string | null;
+  last_active: string; // Used as "last login" proxy
+  hoursThisWeek: number;
 }
 
 const AdminInstructors: React.FC = () => {
@@ -118,38 +120,67 @@ const AdminInstructors: React.FC = () => {
   }, [user, navigate]);
 
   const processProfiles = async (profiles: any[]) => {
-    const filteredProfiles = (profiles || []).filter(p => p.role?.toLowerCase() !== 'student');
-
-    let countMap: Record<string, number> = {};
-    try {
-      const { data: studentCounts } = await supabase
-        .from("students")
-        .select("user_id");
-      
-      studentCounts?.forEach(s => {
-        if (s.user_id) {
-          countMap[s.user_id] = (countMap[s.user_id] || 0) + 1;
+      const filteredProfiles = (profiles || []).filter(p => p.role?.toLowerCase() !== 'student');
+  
+      let countMap: Record<string, number> = {};
+      try {
+        const { data: studentCounts } = await supabase
+          .from("students")
+          .select("user_id");
+        
+        studentCounts?.forEach(s => {
+          if (s.user_id) {
+            countMap[s.user_id] = (countMap[s.user_id] || 0) + 1;
+          }
+        });
+      } catch (e) {
+        console.warn("Could not fetch student counts:", e);
+      }
+  
+      // Calculate hours booked this week for each instructor
+      const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
+      const weekEnd = new Date(weekStart);
+      weekEnd.setDate(weekEnd.getDate() + 7);
+  
+      const { data: weekBookings } = await supabase
+        .from("bookings")
+        .select("user_id, start_time, end_time")
+        .gte("start_time", weekStart.toISOString())
+        .lt("start_time", weekEnd.toISOString())
+        .in("status", ["scheduled", "completed"]);
+  
+      const hoursMap: Record<string, number> = {};
+      weekBookings?.forEach(b => {
+        if (b.user_id && b.start_time && b.end_time) {
+          const start = new Date(b.start_time);
+          const end = new Date(b.end_time);
+          const hours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
+          hoursMap[b.user_id] = (hoursMap[b.user_id] || 0) + hours;
         }
       });
-    } catch (e) {
-      console.warn("Could not fetch student counts:", e);
-    }
-
-    const formatted: InstructorProfile[] = filteredProfiles.map(p => ({
-      id: p.id,
-      first_name: p.first_name,
-      last_name: p.last_name,
-      email: p.email,
-      logo_url: p.logo_url,
-      student_count: countMap[p.id] || 0,
-      updated_at: p.updated_at,
-      subscription_status: p.subscription_status,
-      subscription_expiry: p.subscription_expiry,
-      role: p.role
-    }));
-
-    setInstructors(formatted);
-  };
+  
+      const formatted: InstructorProfile[] = filteredProfiles.map(p => ({
+        id: p.id,
+        first_name: p.first_name,
+        last_name: p.last_name,
+        email: p.email,
+        logo_url: p.logo_url,
+        student_count: countMap[p.id] || 0,
+        updated_at: p.updated_at,
+        subscription_status: p.subscription_status,
+        subscription_expiry: p.subscription_expiry,
+        role: p.role,
+        last_active: p.updated_at
+      }));
+  
+      // Attach hours to each instructor
+      const instructorsWithHours = formatted.map(instructor => ({
+        ...instructor,
+        hoursThisWeek: hoursMap[instructor.id] || 0
+      }));
+  
+      setInstructors(instructorsWithHours);
+    };
 
   useEffect(() => {
     if (!isSessionLoading) fetchInstructors();
@@ -245,14 +276,16 @@ const AdminInstructors: React.FC = () => {
           <div className="rounded-md border-t overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/50">
-                  <TableHead className="w-[200px]">Instructor</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Expiry Date</TableHead>
-                  <TableHead className="text-center">Students</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
+                              <TableRow className="bg-muted/50">
+                                <TableHead className="w-[200px]">Instructor</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead>Expiry Date</TableHead>
+                                <TableHead className="text-center">Students</TableHead>
+                                <TableHead className="text-center">Last Login</TableHead>
+                                <TableHead className="text-center">Hours This Week</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
+                              </TableRow>
+                            </TableHeader>
               <TableBody>
                 {filteredInstructors.length === 0 ? (
                   <TableRow>
