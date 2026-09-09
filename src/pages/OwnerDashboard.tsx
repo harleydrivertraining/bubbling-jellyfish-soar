@@ -6,29 +6,29 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/auth/SessionContextProvider";
 import { showError, showSuccess } from "@/utils/toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { 
-  Users, 
-  GraduationCap, 
-  MessageSquare, 
-  ArrowLeft, 
-  ArrowRight, 
-  ShieldCheck, 
-  Activity, 
-  Clock, 
-  AlertCircle, 
-  RefreshCw, 
-  UserCheck, 
-  Megaphone, 
-  CreditCard, 
-  Check, 
-  X, 
-  Loader2, 
-  Inbox, 
-  Ban, 
-  UserPlus, 
-  Zap, 
-  Infinity, 
-  ListTodo 
+import {
+  Users,
+  GraduationCap,
+  MessageSquare,
+  ArrowLeft,
+  ArrowRight,
+  ShieldCheck,
+  Activity,
+  Clock,
+  AlertCircle,
+  RefreshCw,
+  UserCheck,
+  Megaphone,
+  CreditCard,
+  Check,
+  X,
+  Loader2,
+  Inbox,
+  Ban,
+  UserPlus,
+  Zap,
+  Infinity,
+  ListTodo
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link, useNavigate } from "react-router-dom";
@@ -146,35 +146,48 @@ const OwnerDashboard: React.FC = () => {
       const signupData = signupRes.data || [];
       const proData = proRes.data || [];
 
-      setStats({
-        totalInstructors: instRes.count ?? 0,
-        totalStudents: studRes.count ?? 0,
-        openSupportRequests: suppRes.count ?? 0,
-        activeInstructorsThisWeek: 0
-      });
+      // Run all dependent queries in parallel since they're independent of each other
+      const activeInstructorIds = Array.from(new Set(activeBookingsData.map(b => b.user_id)));
+      const claimUserIds = claimsData?.length ? Array.from(new Set(claimsData.map(c => c.user_id))) : [];
+      const proUserIds = proData?.length ? proData.map(p => p.id) : [];
+
+      const [activeInstructorsRes, claimProfilesRes, proClaimsRes] = await Promise.all([
+        activeInstructorIds.length > 0
+          ? supabase.from("profiles").select("id, first_name, last_name, email, updated_at").in("id", activeInstructorIds).ilike("role", "instructor")
+          : Promise.resolve({ data: null } as any),
+        claimUserIds.length > 0
+          ? supabase.from("profiles").select("id, first_name, last_name, email").in("id", claimUserIds)
+          : Promise.resolve({ data: null } as any),
+        proUserIds.length > 0
+          ? supabase.from("subscription_claims").select("user_id, stripe_session_id").in("user_id", proUserIds).order("created_at", { ascending: false })
+          : Promise.resolve({ data: null } as any)
+      ]);
 
       // Process active instructors from bookings
-      const activeInstructorIds = Array.from(new Set(activeBookingsData.map(b => b.user_id)));
-      let activeInstructorsData: ActiveInstructor[] = [];
-      
-      if (activeInstructorIds.length > 0) {
-        const { data: profilesData } = await supabase
-          .from("profiles")
-          .select("id, first_name, last_name, email, updated_at")
-          .in("id", activeInstructorIds)
-          .ilike("role", "instructor");
+      const activeInstructorsData: ActiveInstructor[] = (activeInstructorsRes.data || []).map(p => ({
+        id: p.id,
+        first_name: p.first_name,
+        last_name: p.last_name,
+        email: p.email,
+        last_active: p.updated_at,
+        activity_type: 'booking' as const
+      }));
 
-        activeInstructorsData = (profilesData || []).map(p => ({
-          id: p.id,
-          first_name: p.first_name,
-          last_name: p.last_name,
-          email: p.email,
-          last_active: p.updated_at,
-          activity_type: 'booking' as const
-        }));
-      }
+      // Process pending claims
+      const claimProfileMap = new Map((claimProfilesRes.data || []).map(p => [p.id, p]));
+      const processedClaims: PaymentClaim[] = claimsData.map(claim => ({
+        ...claim,
+        profiles: claimProfileMap.get(claim.user_id)
+      }));
 
-      // Process recent profiles for fallback
+      // Process pro members
+      const claimMap = new Map((proClaimsRes.data || []).map(c => [c.user_id, c.stripe_session_id]));
+      const processedProMembers: InstructorSummary[] = proData.map(p => ({
+        ...p,
+        order_id: claimMap.get(p.id)
+      }));
+
+      // Process recent profiles for fallback (Query 12 - but we already have this data)
       const recentProfilesProcessed: ActiveInstructor[] = recentProfilesData.map(p => ({
         id: p.id,
         first_name: p.first_name,
@@ -183,7 +196,7 @@ const OwnerDashboard: React.FC = () => {
         last_active: p.updated_at,
         activity_type: 'profile' as const
       }));
-  
+
       // Merge: bookings take priority, then profile updates
       const mergedMap = new Map<string, ActiveInstructor>();
       activeInstructorsData.forEach(inst => mergedMap.set(inst.id, inst));
@@ -192,64 +205,31 @@ const OwnerDashboard: React.FC = () => {
           mergedMap.set(p.id, p);
         }
       });
-  
+
       const mergedInstructors = Array.from(mergedMap.values()).sort(
         (a, b) => new Date(b.last_active).getTime() - new Date(a.last_active).getTime()
       );
-  
-      // Update stats with actual count
-      setStats(prev => ({
-        ...prev,
+
+      // Set stats ONCE with the correct values
+      setStats({
+        totalInstructors: instRes.count ?? 0,
+        totalStudents: studRes.count ?? 0,
+        openSupportRequests: suppRes.count ?? 0,
         activeInstructorsThisWeek: mergedInstructors.length
-      }));
-      setActiveInstructors(mergedInstructors);
-  
-      // Process pending claims
-      if (claimsData && claimsData.length > 0) {
-        const userIds = Array.from(new Set(claimsData.map(c => c.user_id)));
-        const { data: profilesData } = await supabase
-          .from("profiles")
-          .select("id, first_name, last_name, email")
-          .in("id", userIds);
-  
-        const profileMap = new Map(profilesData?.map(p => [p.id, p]));
-        setPendingClaims(claimsData.map(claim => ({
-          ...claim,
-          profiles: profileMap.get(claim.user_id)
-        })));
-      } else {
-        setPendingClaims([]);
-      }
+      });
 
-      // Process new signups
+      setPendingClaims(processedClaims);
       setNewSignups(signupData || []);
+      setRecentProMembers(processedProMembers);
+      setActiveInstructors(mergedInstructors);
 
-      // Process pro members
-      if (proData && proData.length > 0) {
-        const proUserIds = proData.map(p => p.id);
-        const { data: proClaims } = await supabase
-          .from("subscription_claims")
-          .select("user_id, stripe_session_id")
-          .in("user_id", proUserIds)
-          .order("created_at", { ascending: false });
-
-        const claimMap = new Map(proClaims?.map(c => [c.user_id, c.stripe_session_id]));
-        
-        setRecentProMembers(proData.map(p => ({
-          ...p,
-          order_id: claimMap.get(p.id)
-        })));
-      } else {
-        setRecentProMembers([]);
-      }
-  
-      } catch (error: any) {
-        console.error("Error fetching owner dashboard data:", error);
-        showError("Failed to load platform statistics.");
-      } finally {
-        setIsLoading(false);
-      }
-    }, [user]);
+    } catch (error: any) {
+      console.error("Error fetching owner dashboard data:", error);
+      showError("Failed to load platform statistics.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [user]);
 
   useEffect(() => {
     if (!isSessionLoading) fetchOwnerData();
@@ -376,17 +356,17 @@ const OwnerDashboard: React.FC = () => {
                       <p className="text-[10px] font-mono text-orange-600 mt-1">Order ID: {claim.stripe_session_id}</p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <Button 
-                        size="sm" 
+                      <Button
+                        size="sm"
                         className="bg-green-600 hover:bg-green-700 font-bold h-9 px-4"
                         onClick={() => handleVerifyClaim(claim)}
                         disabled={processingId === claim.id}
                       >
                         {processingId === claim.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Check className="mr-1.5 h-4 w-4" /> Verify</>}
                       </Button>
-                      <Button 
-                        size="sm" 
-                        variant="outline" 
+                      <Button
+                        size="sm"
+                        variant="outline"
                         className="border-red-200 text-red-700 hover:bg-red-50 font-bold h-9"
                         onClick={() => handleRevokeAccess(claim)}
                         disabled={processingId === claim.id}

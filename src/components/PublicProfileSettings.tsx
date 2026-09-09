@@ -21,7 +21,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/auth/SessionContextProvider";
 import { showSuccess, showError } from "@/utils/toast";
-import { Globe, ExternalLink, Copy, Loader2, ShieldCheck, Car, Upload, X, CalendarDays, MessageSquareQuote, Plus, Trash2 } from "lucide-react";
+import { Globe, ExternalLink, Copy, Loader2, ShieldCheck, Car, Upload, X, CalendarDays, MessageSquareQuote, Plus, Trash2, Code, Star } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
@@ -160,10 +160,66 @@ const PublicProfileSettings = () => {
   };
 
   const publicUrl = `${window.location.origin}/instructor/${form.watch("public_slug") || user?.id}`;
+  const reviewLink = `${window.location.origin}/instructor/${form.watch("public_slug") || user?.id}/review`;
+
+  const generateEmbedCode = () => {
+    const slug = form.watch("public_slug") || user?.id;
+    const reviewUrl = `${window.location.origin}/instructor/${slug}/review`;
+    return `<!-- Reviews Widget -->
+<div id="instructor-reviews-widget" data-instructor="${slug}"></div>
+<script>
+(function() {
+  var slug = "${slug}";
+  var container = document.getElementById('instructor-reviews-widget');
+  var apiUrl = "${window.location.origin}/api/reviews/" + slug;
+  
+  fetch(apiUrl)
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (!data || !data.testimonials || data.testimonials.length === 0) {
+        container.innerHTML = '<p style="color:#666;font-family:sans-serif;text-align:center;padding:20px;">No reviews yet.</p>';
+        return;
+      }
+      var html = '<div style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;max-width:600px;margin:0 auto;padding:20px;">';
+      html += '<h2 style="text-align:center;color:#333;">What Students Say</h2>';
+      data.testimonials.forEach(function(t) {
+        var stars = '';
+        for (var i = 1; i <= 5; i++) {
+          stars += i <= (t.rating || 5) ? '★' : '☆';
+        }
+        html += '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:16px;margin-bottom:12px;">';
+        html += '<div style="color:#f59e0b;font-size:18px;margin-bottom:8px;">' + stars + '</div>';
+        html += '<p style="color:#374151;font-style:italic;margin:0 0 8px 0;line-height:1.5;">"' + t.text + '"</p>';
+        html += '<p style="color:#b45309;font-weight:bold;font-size:12px;text-transform:uppercase;margin:0;">— ' + t.name + '</p>';
+        html += '</div>';
+      });
+      html += '<div style="text-align:center;margin-top:16px;">';
+      html += '<a href="' + '${reviewUrl}' + '" style="display:inline-block;background:#3b82f6;color:white;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">Leave a Review</a>';
+      html += '</div></div>';
+      container.innerHTML = html;
+    })
+    .catch(function(err) {
+      container.innerHTML = '<p style="color:#666;font-family:sans-serif;text-align:center;padding:20px;">Unable to load reviews.</p>';
+    });
+})();
+</script>`;
+  };
+
+  const embedCode = generateEmbedCode();
 
   const copyUrl = () => {
     navigator.clipboard.writeText(publicUrl);
     showSuccess("URL copied to clipboard!");
+  };
+
+  const copyReviewLink = () => {
+    navigator.clipboard.writeText(reviewLink);
+    showSuccess("Review link copied to clipboard!");
+  };
+
+  const copyEmbedCode = () => {
+    navigator.clipboard.writeText(embedCode);
+    showSuccess("Embed code copied to clipboard!");
   };
 
   if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
@@ -305,6 +361,39 @@ const PublicProfileSettings = () => {
                       <a href={publicUrl} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /></a>
                     </Button>
                   </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-bold uppercase text-amber-600 flex items-center gap-2">
+                    <Star className="h-3 w-3" /> Review Link
+                  </Label>
+                  <div className="flex gap-2">
+                    <Input value={reviewLink} readOnly className="bg-background font-mono text-xs" />
+                    <Button type="button" variant="outline" size="icon" onClick={copyReviewLink}><Copy className="h-4 w-4" /></Button>
+                    <Button type="button" variant="outline" size="icon" asChild>
+                      <a href={reviewLink} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /></a>
+                    </Button>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Share this link with students to let them leave reviews.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-bold uppercase text-emerald-600 flex items-center gap-2">
+                    <Code className="h-3 w-3" /> Embed Reviews Widget
+                  </Label>
+                  <Textarea
+                    value={embedCode}
+                    readOnly
+                    className="bg-background font-mono text-[10px] min-h-[200px]"
+                  />
+                  <Button type="button" variant="outline" className="font-bold w-full" onClick={copyEmbedCode}>
+                    <Copy className="h-4 w-4 mr-2" /> Copy Embed Code
+                  </Button>
+                  <p className="text-[10px] text-muted-foreground">
+                    Paste this code on your website to display your reviews.
+                  </p>
                 </div>
 
                 <FormField

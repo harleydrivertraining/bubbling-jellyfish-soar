@@ -46,6 +46,7 @@ const PublicInstructorPage = () => {
   const [filterDuration, setFilterDuration] = useState<number>(60);
   const [isCustomDuration, setIsCustomDuration] = useState(false);
   const [customMinutes, setCustomMinutes] = useState("45");
+  const [activeTab, setActiveTab] = useState<"about" | "availability" | "restrictions">("about");
 
   const effectiveDuration = useMemo(() => {
     const parsed = parseInt(customMinutes, 10);
@@ -407,7 +408,7 @@ const PublicInstructorPage = () => {
               </CardContent>
             </Card>
 
-            {instructor.public_bio && (
+            {instructor.public_bio && false && (
               <Card className="border-none shadow-sm overflow-hidden">
                 <CardHeader className="bg-blue-600 text-white pb-4">
                   <CardTitle className="text-lg flex items-center gap-2">
@@ -449,6 +450,40 @@ const PublicInstructorPage = () => {
                 ))}
               </CardContent>
             </Card>
+
+            {testimonials.length > 0 && (
+              <Card className="border-none shadow-sm overflow-hidden bg-gradient-to-br from-amber-50 to-orange-50">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-base flex items-center gap-2 text-amber-700">
+                      <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                      Latest Review
+                    </CardTitle>
+                    <div className="flex items-center gap-1">
+                      {[1,2,3,4,5].map(s => (
+                        <Star
+                          key={s}
+                          className={cn(
+                            "h-3.5 w-3.5",
+                            s <= (testimonials[testimonials.length - 1]?.rating || 5)
+                              ? "fill-amber-400 text-amber-400"
+                              : "fill-slate-200 text-slate-300"
+                          )}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <p className="text-sm text-foreground leading-relaxed italic">
+                    "{testimonials[testimonials.length - 1]?.text}"
+                  </p>
+                  <p className="mt-3 text-xs font-black text-amber-700 uppercase tracking-wide">
+                    — {testimonials[testimonials.length - 1]?.name}
+                  </p>
+                </CardContent>
+              </Card>
+            )}
 
             {testimonials.length > 0 && (
               <Card className="border-none shadow-sm overflow-hidden">
@@ -496,113 +531,184 @@ const PublicInstructorPage = () => {
 
           <div className="lg:col-span-2 space-y-8">
             <Card className="border-none shadow-sm overflow-hidden">
-              <CardHeader className="bg-primary text-white pb-4">
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <CalendarDays className="h-5 w-5" /> Current Availability
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-4">
-                {!instructor.show_availability_publicly ? (
-                  <div className="p-12 text-center space-y-3 bg-muted/20 rounded-xl border border-dashed">
-                    <EyeOff className="h-10 w-10 text-muted-foreground/40 mx-auto" />
-                    <p className="text-sm text-muted-foreground font-medium">Availability is currently private.</p>
-                    <p className="text-xs text-muted-foreground">Please contact the instructor directly to inquire about lessons.</p>
-                  </div>
-                ) : groupedAvailability.length === 0 ? (
-                  <div className="p-12 text-center text-muted-foreground italic bg-muted/20 rounded-xl border border-dashed">
-                    No public slots available right now for a {effectiveDuration}m lesson.
-                  </div>
-                ) : (
-                  <div className="space-y-8">
-                    {groupedAvailability.map(([month, data]) => (
-                      <div key={month} className="space-y-4">
-                        <div className="flex items-center gap-3">
-                          <div className="bg-primary text-white font-black px-4 py-1.5 rounded-lg uppercase text-xs tracking-widest shadow-sm">
-                            {month}
-                          </div>
-                          <div className="h-px flex-1 bg-muted" />
-                        </div>
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                          {data.slots.map((slot, i) => (
-                            <div key={i} className="flex flex-col items-start justify-between p-4 bg-muted/30 rounded-xl border border-muted hover:bg-muted/50 hover:border-primary/30 transition-all group">
-                              <div className="min-w-0 mb-3">
-                                <p className="font-bold text-sm text-primary">{format(parseISO(slot.start_time), "EEEE, do")}</p>
-                                <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1 font-medium">
-                                  <Clock className="h-3 w-3" /> {format(parseISO(slot.start_time), "p")} — {format(parseISO(slot.end_time), "p")}
-                                </p>
-                              </div>
-                              <div className="w-full flex items-center justify-end">
-                                <span className="text-xs font-bold text-primary/70 bg-primary/5 px-3 py-1.5 rounded-full">
-                                  {effectiveDuration}m
-                                </span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
+              <div className="bg-white border-b">
+                <div className="flex items-center" role="tablist">
+                  <button
+                    onClick={() => setActiveTab("about")}
+                    className={cn(
+                      "flex-1 px-4 py-3 text-sm font-bold transition-all border-b-2 flex items-center justify-center gap-2",
+                      activeTab === "about"
+                        ? "border-primary text-primary bg-primary/5"
+                        : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/30"
+                    )}
+                  >
+                    <Info className="h-4 w-4" />
+                    About Me
+                  </button>
+                  <button
+                    onClick={() => setActiveTab("availability")}
+                    className={cn(
+                      "flex-1 px-4 py-3 text-sm font-bold transition-all border-b-2 flex items-center justify-center gap-2",
+                      activeTab === "availability"
+                        ? "border-primary text-primary bg-primary/5"
+                        : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/30"
+                    )}
+                  >
+                    <CalendarDays className="h-4 w-4" />
+                    Check Availability
+                  </button>
+                  <button
+                    onClick={() => setActiveTab("restrictions")}
+                    className={cn(
+                      "flex-1 px-4 py-3 text-sm font-bold transition-all border-b-2 flex items-center justify-center gap-2",
+                      activeTab === "restrictions"
+                        ? "border-primary text-primary bg-primary/5"
+                        : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/30"
+                    )}
+                  >
+                    <AlertTriangle className="h-4 w-4" />
+                    Restrictions
+                  </button>
+                </div>
+              </div>
             </Card>
 
-            <Card className="border-none shadow-sm overflow-hidden">
-              <CardHeader className="bg-orange-600 text-white pb-4">
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <AlertTriangle className="h-5 w-5" /> Driving Test Restrictions
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-4">
-                <CardDescription className="text-xs text-muted-foreground mb-6 font-medium italic">
-                  Please avoid booking driving tests on these dates as the instructor is unavailable.
-                </CardDescription>
+            {activeTab === "about" && (
+              <Card className="border-none shadow-sm overflow-hidden">
+                <CardHeader className="bg-blue-600 text-white pb-4">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Info className="h-5 w-5" /> About Me
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-6">
+                  {instructor.public_bio ? (
+                    <div className="p-4 bg-blue-50 rounded-xl border border-blue-100">
+                      <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap italic">
+                        "{instructor.public_bio}"
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="p-8 text-center text-muted-foreground italic bg-muted/20 rounded-xl border border-dashed">
+                      <Info className="h-10 w-10 text-muted-foreground/40 mx-auto mb-2" />
+                      No bio available yet.
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
-                {groupedRestrictions.length === 0 ? (
-                  <div className="p-8 text-center text-muted-foreground italic text-sm bg-muted/20 rounded-xl border border-dashed">
-                    No specific test restrictions currently listed.
-                  </div>
-                ) : (
-                  <div className="space-y-8">
-                    {groupedRestrictions.map(([month, data]) => (
-                      <div key={month} className="space-y-4">
-                        <div className="flex items-center gap-3">
-                          <div className="bg-orange-600 text-white font-black px-4 py-1.5 rounded-lg uppercase text-xs tracking-widest shadow-sm">
-                            {month}
+            {activeTab === "availability" && (
+              <Card className="border-none shadow-sm overflow-hidden">
+                <CardHeader className="bg-primary text-white pb-4">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <CalendarDays className="h-5 w-5" /> Current Availability
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4">
+                  {!instructor.show_availability_publicly ? (
+                    <div className="p-12 text-center space-y-3 bg-muted/20 rounded-xl border border-dashed">
+                      <EyeOff className="h-10 w-10 text-muted-foreground/40 mx-auto" />
+                      <p className="text-sm text-muted-foreground font-medium">Availability is currently private.</p>
+                      <p className="text-xs text-muted-foreground">Please contact the instructor directly to inquire about lessons.</p>
+                    </div>
+                  ) : groupedAvailability.length === 0 ? (
+                    <div className="p-12 text-center text-muted-foreground italic bg-muted/20 rounded-xl border border-dashed">
+                      No public slots available right now for a {effectiveDuration}m lesson.
+                    </div>
+                  ) : (
+                    <div className="space-y-8">
+                      {groupedAvailability.map(([month, data]) => (
+                        <div key={month} className="space-y-4">
+                          <div className="flex items-center gap-3">
+                            <div className="bg-primary text-white font-black px-4 py-1.5 rounded-lg uppercase text-xs tracking-widest shadow-sm">
+                              {month}
+                            </div>
+                            <div className="h-px flex-1 bg-muted" />
                           </div>
-                          <div className="h-px flex-1 bg-muted" />
+                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {data.slots.map((slot, i) => (
+                              <div key={i} className="flex flex-col items-start justify-between p-4 bg-muted/30 rounded-xl border border-muted hover:bg-muted/50 hover:border-primary/30 transition-all group">
+                                <div className="min-w-0 mb-3">
+                                  <p className="font-bold text-sm text-primary">{format(parseISO(slot.start_time), "EEEE, do")}</p>
+                                  <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1 font-medium">
+                                    <Clock className="h-3 w-3" /> {format(parseISO(slot.start_time), "p")} — {format(parseISO(slot.end_time), "p")}
+                                  </p>
+                                </div>
+                                <div className="w-full flex items-center justify-end">
+                                  <span className="text-xs font-bold text-primary/70 bg-primary/5 px-3 py-1.5 rounded-full">
+                                    {effectiveDuration}m
+                                  </span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          {data.items.map((item: any, i: number) => (
-                            <div key={i} className="flex items-start gap-3 p-4 bg-muted/30 rounded-xl border border-muted">
-                              {item.type === 'manual' ? (
-                                <Ban className="h-5 w-5 text-orange-600 mt-0.5 shrink-0" />
-                              ) : (
-                                <Car className="h-5 w-5 text-blue-600 mt-0.5 shrink-0" />
-                              )}
-                              <div>
-                                <p className="text-sm font-bold text-primary">
-                                  {item.type === 'manual' ? (
-                                    <>
-                                      {format(item.date, "EEEE, do")} 
-                                      {item.start_date !== item.end_date && ` — ${format(parseISO(item.end_date), "do")}`}
-                                    </>
-                                  ) : (
-                                    format(item.date, "EEEE, do")
-                                  )}
-                                </p>
-                                {item.type === 'manual' && item.reason && (
-                                  <p className="text-xs text-muted-foreground mt-1 italic">"{item.reason}"</p>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {activeTab === "restrictions" && (
+              <Card className="border-none shadow-sm overflow-hidden">
+                <CardHeader className="bg-orange-600 text-white pb-4">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <AlertTriangle className="h-5 w-5" /> Driving Test Restrictions
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4">
+                  <CardDescription className="text-xs text-muted-foreground mb-6 font-medium italic">
+                    Please avoid booking driving tests on these dates as the instructor is unavailable.
+                  </CardDescription>
+
+                  {groupedRestrictions.length === 0 ? (
+                    <div className="p-8 text-center text-muted-foreground italic text-sm bg-muted/20 rounded-xl border border-dashed">
+                      No specific test restrictions currently listed.
+                    </div>
+                  ) : (
+                    <div className="space-y-8">
+                      {groupedRestrictions.map(([month, data]) => (
+                        <div key={month} className="space-y-4">
+                          <div className="flex items-center gap-3">
+                            <div className="bg-orange-600 text-white font-black px-4 py-1.5 rounded-lg uppercase text-xs tracking-widest shadow-sm">
+                              {month}
+                            </div>
+                            <div className="h-px flex-1 bg-muted" />
+                          </div>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            {data.items.map((item: any, i: number) => (
+                              <div key={i} className="flex items-start gap-3 p-4 bg-muted/30 rounded-xl border border-muted">
+                                {item.type === 'manual' ? (
+                                  <Ban className="h-5 w-5 text-orange-600 mt-0.5 shrink-0" />
+                                ) : (
+                                  <Car className="h-5 w-5 text-blue-600 mt-0.5 shrink-0" />
                                 )}
+                                <div>
+                                  <p className="text-sm font-bold text-primary">
+                                    {item.type === 'manual' ? (
+                                      <>
+                                        {format(item.date, "EEEE, do")}
+                                        {item.start_date !== item.end_date && ` — ${format(parseISO(item.end_date), "do")}`}
+                                      </>
+                                    ) : (
+                                      format(item.date, "EEEE, do")
+                                    )}
+                                  </p>
+                                  {item.type === 'manual' && item.reason && (
+                                    <p className="text-xs text-muted-foreground mt-1 italic">"{item.reason}"</p>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
             <Card className="border-none shadow-sm overflow-hidden bg-gradient-to-br from-primary to-primary/80 text-white">
                           <CardContent className="p-8 text-center">
