@@ -39,7 +39,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { format, isBefore, parseISO, startOfDay } from "date-fns";
+import { format, isBefore, parseISO, startOfDay, startOfWeek } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -100,16 +100,16 @@ const AdminInstructors: React.FC = () => {
         .rpc('get_all_users_for_admin');
 
       if (profilesError) {
-        const { data: fallbackData, error: fallbackError } = await supabase
-          .from("profiles")
-          .select("id, first_name, last_name, email, logo_url, role, updated_at, subscription_status, subscription_expiry")
-          .order("updated_at", { ascending: false });
-        
-        if (fallbackError) throw fallbackError;
-        processProfiles(fallbackData || []);
-      } else {
-        processProfiles(profiles || []);
-      }
+              const { data: fallbackData, error: fallbackError } = await supabase
+                .from("profiles")
+                .select("id, first_name, last_name, email, logo_url, role, updated_at, subscription_status, subscription_expiry")
+                .order("updated_at", { ascending: false });
+              
+              if (fallbackError) throw fallbackError;
+              await processProfiles(fallbackData || []);
+            } else {
+              await processProfiles(profiles || []);
+            }
     } catch (error: any) {
       console.error("Error fetching instructors:", error);
       setErrorDetail(error.message);
@@ -288,10 +288,10 @@ const AdminInstructors: React.FC = () => {
                             </TableHeader>
               <TableBody>
                 {filteredInstructors.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="h-32 text-center text-muted-foreground italic">No instructors found.</TableCell>
-                  </TableRow>
-                ) : (
+                                  <TableRow>
+                                    <TableCell colSpan={7} className="h-32 text-center text-muted-foreground italic">No instructors found.</TableCell>
+                                  </TableRow>
+                                ) : (
                   filteredInstructors.map((instructor) => {
                     const isExpired = instructor.subscription_expiry && isBefore(parseISO(instructor.subscription_expiry), startOfDay(new Date()));
                     
@@ -327,7 +327,13 @@ const AdminInstructors: React.FC = () => {
                           )}
                         </TableCell>
                         <TableCell className="text-center font-black">{instructor.student_count}</TableCell>
-                        <TableCell className="text-right">
+                                                <TableCell className="text-center">
+                                                  {format(parseISO(instructor.last_active), "MMM d, p")}
+                                                </TableCell>
+                                                <TableCell className="text-center font-black">
+                                                  {instructor.hoursThisWeek.toFixed(1)} hrs
+                                                </TableCell>
+                                                <TableCell className="text-right">
                           <div className="flex justify-end gap-2">
                             <Button 
                               variant="ghost" 
