@@ -13,8 +13,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ShieldCheck,
-  Activity,
-  Clock,
   AlertCircle,
   RefreshCw,
   UserCheck,
@@ -32,7 +30,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link, useNavigate } from "react-router-dom";
-import { format, startOfWeek } from "date-fns";
+import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import GlobalBroadcastForm from "@/components/GlobalBroadcastForm";
@@ -44,7 +42,6 @@ interface PlatformStats {
   totalInstructors: number;
   totalStudents: number;
   openSupportRequests: number;
-  activeInstructorsThisWeek: number;
 }
 
 interface PaymentClaim {
@@ -70,158 +67,100 @@ interface InstructorSummary {
   order_id?: string;
 }
 
-interface ActiveInstructor {
-  id: string;
-  first_name: string;
-  last_name: string;
-  email: string;
-  last_active: string;
-  activity_type: 'booking' | 'profile' | 'signup';
-}
-
 const OwnerDashboard: React.FC = () => {
   const { user, isLoading: isSessionLoading } = useSession();
-  const navigate = useNavigate();
-  const [stats, setStats] = useState<PlatformStats | null>(null);
-  const [pendingClaims, setPendingClaims] = useState<PaymentClaim[]>([]);
-  const [newSignups, setNewSignups] = useState<InstructorSummary[]>([]);
-  const [recentProMembers, setRecentProMembers] = useState<InstructorSummary[]>([]);
-  const [activeInstructors, setActiveInstructors] = useState<ActiveInstructor[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isBroadcastOpen, setIsBroadcastOpen] = useState(false);
-  const [processingId, setProcessingId] = useState<string | null>(null);
+    const navigate = useNavigate();
+    const [stats, setStats] = useState<PlatformStats | null>(null);
+    const [pendingClaims, setPendingClaims] = useState<PaymentClaim[]>([]);
+    const [newSignups, setNewSignups] = useState<InstructorSummary[]>([]);
+    const [recentProMembers, setRecentProMembers] = useState<InstructorSummary[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isBroadcastOpen, setIsBroadcastOpen] = useState(false);
+    const [processingId, setProcessingId] = useState<string | null>(null);
 
   const fetchOwnerData = useCallback(async () => {
-    if (!user) return;
-    setIsLoading(true);
-
-    try {
-      const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
-
-      // Parallelize all independent queries
-      const [
-        instRes,
-        studRes,
-        suppRes,
-        activeBookingsRes,
-        recentProfilesRes,
-        claimsRes,
-        signupRes,
-        proRes
-      ] = await Promise.all([
-        supabase.from("profiles").select("id", { count: "exact", head: true }).ilike("role", "instructor"),
-        supabase.from("students").select("id", { count: "exact", head: true }),
-        supabase.from("support_messages").select("id", { count: "exact", head: true }).eq("status", "open"),
-        supabase.from("bookings")
-          .select("user_id")
-          .gte("start_time", weekStart.toISOString())
-          .in("status", ["scheduled", "completed"]),
-        supabase.from("profiles")
-          .select("id, first_name, last_name, email, updated_at")
-          .ilike("role", "instructor")
-          .gte("updated_at", weekStart.toISOString())
-          .order("updated_at", { ascending: false })
-          .limit(20),
-        supabase.from("subscription_claims")
-          .select("*")
-          .in("status", ["pending", "auto_approved"])
-          .order("created_at", { ascending: false }),
-        supabase.from("profiles")
-          .select("id, first_name, last_name, email, updated_at, subscription_status")
-          .ilike("role", "instructor")
-          .eq("subscription_status", "unsubscribed")
-          .order("updated_at", { ascending: false })
-          .limit(10),
-        supabase.from("profiles")
-          .select("id, first_name, last_name, email, updated_at, subscription_status")
-          .in("subscription_status", ["active", "lifetime"])
-          .order("updated_at", { ascending: false })
-          .limit(10)
-      ]);
+      if (!user) return;
+      setIsLoading(true);
+  
+      try {
+        // Parallelize all independent queries
+        const [
+          instRes,
+          studRes,
+          suppRes,
+          recentProfilesRes,
+          claimsRes,
+          signupRes,
+          proRes
+        ] = await Promise.all([
+          supabase.from("profiles").select("id", { count: "exact", head: true }).ilike("role", "instructor"),
+          supabase.from("students").select("id", { count: "exact", head: true }),
+          supabase.from("support_messages").select("id", { count: "exact", head: true }).eq("status", "open"),
+          supabase.from("profiles")
+            .select("id, first_name, last_name, email, updated_at")
+            .ilike("role", "instructor")
+            .order("updated_at", { ascending: false })
+            .limit(20),
+          supabase.from("subscription_claims")
+            .select("*")
+            .in("status", ["pending", "auto_approved"])
+            .order("created_at", { ascending: false }),
+          supabase.from("profiles")
+            .select("id, first_name, last_name, email, updated_at, subscription_status")
+            .ilike("role", "instructor")
+            .eq("subscription_status", "unsubscribed")
+            .order("updated_at", { ascending: false })
+            .limit(10),
+          supabase.from("profiles")
+            .select("id, first_name, last_name, email, updated_at, subscription_status")
+            .in("subscription_status", ["active", "lifetime"])
+            .order("updated_at", { ascending: false })
+            .limit(10)
+        ]);
 
       // Process results
-      const activeBookingsData = activeBookingsRes.data || [];
-      const recentProfilesData = recentProfilesRes.data || [];
-      const claimsData = claimsRes.data || [];
-      const signupData = signupRes.data || [];
-      const proData = proRes.data || [];
-
-      // Run all dependent queries in parallel since they're independent of each other
-      const activeInstructorIds = Array.from(new Set(activeBookingsData.map(b => b.user_id)));
-      const claimUserIds = claimsData?.length ? Array.from(new Set(claimsData.map(c => c.user_id))) : [];
-      const proUserIds = proData?.length ? proData.map(p => p.id) : [];
-
-      const [activeInstructorsRes, claimProfilesRes, proClaimsRes] = await Promise.all([
-        activeInstructorIds.length > 0
-          ? supabase.from("profiles").select("id, first_name, last_name, email, updated_at").in("id", activeInstructorIds).ilike("role", "instructor")
-          : Promise.resolve({ data: null } as any),
-        claimUserIds.length > 0
-          ? supabase.from("profiles").select("id, first_name, last_name, email").in("id", claimUserIds)
-          : Promise.resolve({ data: null } as any),
-        proUserIds.length > 0
-          ? supabase.from("subscription_claims").select("user_id, stripe_session_id").in("user_id", proUserIds).order("created_at", { ascending: false })
-          : Promise.resolve({ data: null } as any)
-      ]);
-
-      // Process active instructors from bookings
-      const activeInstructorsData: ActiveInstructor[] = (activeInstructorsRes.data || []).map(p => ({
-        id: p.id,
-        first_name: p.first_name,
-        last_name: p.last_name,
-        email: p.email,
-        last_active: p.updated_at,
-        activity_type: 'booking' as const
-      }));
-
-      // Process pending claims
-      const claimProfileMap = new Map((claimProfilesRes.data || []).map(p => [p.id, p]));
-      const processedClaims: PaymentClaim[] = claimsData.map(claim => ({
-        ...claim,
-        profiles: claimProfileMap.get(claim.user_id)
-      }));
-
-      // Process pro members
-      const claimMap = new Map((proClaimsRes.data || []).map(c => [c.user_id, c.stripe_session_id]));
-      const processedProMembers: InstructorSummary[] = proData.map(p => ({
-        ...p,
-        order_id: claimMap.get(p.id)
-      }));
-
-      // Process recent profiles for fallback (Query 12 - but we already have this data)
-      const recentProfilesProcessed: ActiveInstructor[] = recentProfilesData.map(p => ({
-        id: p.id,
-        first_name: p.first_name,
-        last_name: p.last_name,
-        email: p.email,
-        last_active: p.updated_at,
-        activity_type: 'profile' as const
-      }));
-
-      // Merge: bookings take priority, then profile updates
-      const mergedMap = new Map<string, ActiveInstructor>();
-      activeInstructorsData.forEach(inst => mergedMap.set(inst.id, inst));
-      recentProfilesProcessed.forEach(p => {
-        if (!mergedMap.has(p.id)) {
-          mergedMap.set(p.id, p);
-        }
-      });
-
-      const mergedInstructors = Array.from(mergedMap.values()).sort(
-        (a, b) => new Date(b.last_active).getTime() - new Date(a.last_active).getTime()
-      );
+            const recentProfilesData = recentProfilesRes.data || [];
+            const claimsData = claimsRes.data || [];
+            const signupData = signupRes.data || [];
+            const proData = proRes.data || [];
+      
+            // Run all dependent queries in parallel since they're independent of each other
+            const claimUserIds = claimsData?.length ? Array.from(new Set(claimsData.map(c => c.user_id))) : [];
+            const proUserIds = proData?.length ? proData.map(p => p.id) : [];
+      
+            const [claimProfilesRes, proClaimsRes] = await Promise.all([
+              claimUserIds.length > 0
+                ? supabase.from("profiles").select("id, first_name, last_name, email").in("id", claimUserIds)
+                : Promise.resolve({ data: null } as any),
+              proUserIds.length > 0
+                ? supabase.from("subscription_claims").select("user_id, stripe_session_id").in("user_id", proUserIds).order("created_at", { ascending: false })
+                : Promise.resolve({ data: null } as any)
+            ]);
+      
+            // Process pending claims
+            const claimProfileMap = new Map((claimProfilesRes.data || []).map(p => [p.id, p]));
+            const processedClaims: PaymentClaim[] = claimsData.map(claim => ({
+              ...claim,
+              profiles: claimProfileMap.get(claim.user_id)
+            }));
+      
+            // Process pro members
+            const claimMap = new Map((proClaimsRes.data || []).map(c => [c.user_id, c.stripe_session_id]));
+            const processedProMembers: InstructorSummary[] = proData.map(p => ({
+              ...p,
+              order_id: claimMap.get(p.id)
+            }));
 
       // Set stats ONCE with the correct values
-      setStats({
-        totalInstructors: instRes.count ?? 0,
-        totalStudents: studRes.count ?? 0,
-        openSupportRequests: suppRes.count ?? 0,
-        activeInstructorsThisWeek: mergedInstructors.length
-      });
-
-      setPendingClaims(processedClaims);
-      setNewSignups(signupData || []);
-      setRecentProMembers(processedProMembers);
-      setActiveInstructors(mergedInstructors);
+            setStats({
+              totalInstructors: instRes.count ?? 0,
+              totalStudents: studRes.count ?? 0,
+              openSupportRequests: suppRes.count ?? 0
+            });
+      
+            setPendingClaims(processedClaims);
+            setNewSignups(signupData || []);
+            setRecentProMembers(processedProMembers);
 
     } catch (error: any) {
       console.error("Error fetching owner dashboard data:", error);
@@ -434,7 +373,7 @@ const OwnerDashboard: React.FC = () => {
         </Card>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         <Link to="/admin/instructors" className="block group">
           <Card className="border-l-4 border-l-primary shadow-sm group-hover:shadow-md transition-all">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -443,34 +382,6 @@ const OwnerDashboard: React.FC = () => {
             </CardHeader>
             <CardContent>
               <div className="text-4xl font-black">{stats?.totalInstructors}</div>
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Link to="/admin/instructors?filter=active" className="block group">
-          <Card className="border-l-4 border-l-indigo-500 shadow-sm group-hover:shadow-md transition-all">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Active This Week</CardTitle>
-              <Activity className="h-5 w-5 text-indigo-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-4xl font-black">{stats?.activeInstructorsThisWeek}</div>
-              <div className="mt-2 space-y-1 max-h-40 overflow-y-auto">
-                {activeInstructors.length === 0 ? (
-                  <p className="text-xs text-muted-foreground italic">No activity this week</p>
-                ) : (
-                  <ul className="text-xs space-y-1">
-                    {activeInstructors.map((instructor) => (
-                      <li key={instructor.id} className="flex items-center justify-between text-muted-foreground hover:text-foreground transition-colors">
-                        <span className="truncate pr-2">{instructor.first_name} {instructor.last_name}</span>
-                        <span className="text-[9px] font-mono text-muted-foreground/60 whitespace-nowrap">
-                          {instructor.activity_type === 'booking' ? 'Active' : 'Signed up'} · {format(new Date(instructor.last_active), "MMM d, p")}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
             </CardContent>
           </Card>
         </Link>
