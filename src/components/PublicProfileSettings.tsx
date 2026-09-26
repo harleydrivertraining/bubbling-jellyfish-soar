@@ -205,7 +205,20 @@ const PublicProfileSettings = () => {
 </script>`;
   };
 
+  const generateUpcomingLessonsEmbedCode = () => {
+    const slug = form.watch("public_slug") || user?.id;
+    const widgetUrl = `${window.location.origin}/embed/upcoming-lessons/${slug}`;
+    return `<!-- Upcoming Lessons Widget -->
+<iframe
+  src="${widgetUrl}"
+  title="Upcoming Lessons"
+  style="width:100%;min-height:420px;border:0;"
+  loading="lazy"
+></iframe>`;
+  };
+
   const embedCode = generateEmbedCode();
+  const upcomingLessonsEmbedCode = generateUpcomingLessonsEmbedCode();
 
   const copyUrl = () => {
     navigator.clipboard.writeText(publicUrl);
@@ -220,6 +233,11 @@ const PublicProfileSettings = () => {
   const copyEmbedCode = () => {
     navigator.clipboard.writeText(embedCode);
     showSuccess("Embed code copied to clipboard!");
+  };
+
+  const copyUpcomingLessonsEmbedCode = () => {
+    navigator.clipboard.writeText(upcomingLessonsEmbedCode);
+    showSuccess("Upcoming lessons embed code copied to clipboard!");
   };
 
   if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
@@ -393,6 +411,23 @@ const PublicProfileSettings = () => {
                   </Button>
                   <p className="text-[10px] text-muted-foreground">
                     Paste this code on your website to display your reviews.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-bold uppercase text-blue-600 flex items-center gap-2">
+                    <CalendarDays className="h-3 w-3" /> Embed Upcoming Lessons
+                  </Label>
+                  <Textarea
+                    value={upcomingLessonsEmbedCode}
+                    readOnly
+                    className="bg-background font-mono text-[10px] min-h-[130px]"
+                  />
+                  <Button type="button" variant="outline" className="font-bold w-full" onClick={copyUpcomingLessonsEmbedCode}>
+                    <Copy className="h-4 w-4 mr-2" /> Copy Lessons Embed Code
+                  </Button>
+                  <p className="text-[10px] text-muted-foreground">
+                    Paste this code anywhere to show this profile's upcoming lesson times. Student names are hidden for privacy.
                   </p>
                 </div>
 

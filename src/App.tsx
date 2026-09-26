@@ -49,6 +49,7 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const PublicInstructorPage = lazy(() => import("./pages/PublicInstructorPage"));
 const PublicProfileManagement = lazy(() => import("./pages/PublicProfileManagement"));
 const EmbedRestrictions = lazy(() => import("./pages/EmbedRestrictions"));
+const EmbedUpcomingLessons = lazy(() => import("./pages/EmbedUpcomingLessons"));
 const SubmitReviewPage = lazy(() => import("./pages/SubmitReviewPage"));
 
 const queryClient = new QueryClient({
@@ -95,8 +96,9 @@ const AppContent = () => {
                 <Route path="/instructor/:identifier" element={<PublicInstructorPage />} />
                 <Route path="/instructor/:identifier/review" element={<SubmitReviewPage />} />
         
-                {/* Embed Route */}
+                {/* Embed Routes */}
                 <Route path="/embed/restrictions/:identifier" element={<EmbedRestrictions />} />
+                <Route path="/embed/upcoming-lessons/:identifier" element={<EmbedUpcomingLessons />} />
         
                 <Route path="/" element={<Layout />}>
                   <Route index element={<Dashboard />} />
