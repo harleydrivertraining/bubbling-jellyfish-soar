@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/auth/SessionContextProvider";
 import { showError } from "@/utils/toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { subMonths, subYears, isAfter, format, parseISO, startOfMonth, isBefore } from "date-fns";
+import { addMonths, subMonths, format, parseISO, startOfMonth, isBefore, endOfDay } from "date-fns";
 import {
   Select,
   SelectContent,
@@ -14,6 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import MonthlyTestBreakdown, { MonthlyTestStat } from "@/components/MonthlyTestBreakdown";
 import { Label } from "@/components/ui/label";
 import {
   Table,
@@ -64,6 +66,7 @@ const TestStatistics: React.FC = () => {
   const [allTests, setAllTests] = useState<DrivingTest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [timeframe, setTimeframe] = useState<string>("last12months");
+  const [reportEndDate, setReportEndDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   
   const [studentFilter, setStudentFilter] = useState<StudentFilter>("all");
@@ -109,17 +112,53 @@ const TestStatistics: React.FC = () => {
     }
   }, [isSessionLoading, fetchTests]);
 
+  const reportEnd = useMemo(() => {
+    const parsedDate = parseISO(reportEndDate);
+    return Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+  }, [reportEndDate]);
+
   const filteredTests = useMemo(() => {
-    const now = new Date();
+    const reportEndTime = endOfDay(reportEnd).getTime();
     let cutoff: Date | null = null;
 
-    if (timeframe === "last6months") cutoff = subMonths(now, 6);
-    else if (timeframe === "last12months") cutoff = subYears(now, 1);
+    if (timeframe === "last6months") cutoff = subMonths(reportEnd, 6);
+    else if (timeframe === "last12months") cutoff = startOfMonth(subMonths(reportEnd, 11));
 
-    if (!cutoff) return allTests;
+    return allTests.filter((test) => {
+      const testTime = parseISO(test.test_date).getTime();
+      const isBeforeReportEnd = testTime <= reportEndTime;
+      const isAfterCutoff = !cutoff || testTime >= cutoff.getTime();
+      return isBeforeReportEnd && isAfterCutoff;
+    });
+  }, [allTests, timeframe, reportEnd]);
 
-    return allTests.filter(test => isAfter(parseISO(test.test_date), cutoff!));
-  }, [allTests, timeframe]);
+  const monthlyBreakdown = useMemo<MonthlyTestStat[]>(() => {
+    const firstMonth = startOfMonth(subMonths(reportEnd, 11));
+
+    return Array.from({ length: 12 }, (_, index) => {
+      const monthStart = addMonths(firstMonth, index);
+      const nextMonth = addMonths(monthStart, 1);
+      const monthTests = allTests.filter((test) => {
+        const testTime = parseISO(test.test_date).getTime();
+        return testTime >= monthStart.getTime() && testTime < nextMonth.getTime() && testTime <= endOfDay(reportEnd).getTime();
+      });
+      const tests = monthTests.length;
+      const passes = monthTests.filter((test) => test.passed).length;
+      const examinerActions = monthTests.filter((test) => test.examiner_action).length;
+
+      return {
+        month: format(monthStart, "yyyy-MM"),
+        monthLabel: format(monthStart, "MMMM yyyy"),
+        tests,
+        passes,
+        failures: tests - passes,
+        passRate: tests > 0 ? (passes / tests) * 100 : null,
+        avgDrivingFaults: tests > 0 ? monthTests.reduce((sum, test) => sum + test.driving_faults, 0) / tests : null,
+        avgSeriousFaults: tests > 0 ? monthTests.reduce((sum, test) => sum + test.serious_faults, 0) / tests : null,
+        examinerActionRate: tests > 0 ? (examinerActions / tests) * 100 : null,
+      };
+    });
+  }, [allTests, reportEnd]);
 
   const calculateMetrics = (tests: DrivingTest[]): ComparisonStats | null => {
     if (tests.length === 0) return null;
@@ -239,19 +278,35 @@ const TestStatistics: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold">Test Statistics</h1>
-        <div className="flex items-center gap-2">
-          <Label htmlFor="timeframe">Timeframe:</Label>
-          <Select value={timeframe} onValueChange={setTimeframe}>
-            <SelectTrigger id="timeframe" className="w-[180px]">
-              <SelectValue placeholder="Select timeframe" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="last6months">Last 6 Months</SelectItem>
-              <SelectItem value="last12months">Last 12 Months</SelectItem>
-              <SelectItem value="alltime">All Time</SelectItem>
-            </SelectContent>
-          </Select>
+        <div>
+          <h1 className="text-3xl font-bold">Test Statistics</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Review detailed results and compare performance month by month.</p>
+        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex items-center gap-2">
+            <Label htmlFor="timeframe">View:</Label>
+            <Select value={timeframe} onValueChange={setTimeframe}>
+              <SelectTrigger id="timeframe" className="w-[160px]">
+                <SelectValue placeholder="Select timeframe" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="last6months">Last 6 Months</SelectItem>
+                <SelectItem value="last12months">Last 12 Months</SelectItem>
+                <SelectItem value="alltime">All Time</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="report-end-date" className="whitespace-nowrap">12 months ending:</Label>
+            <Input
+              id="report-end-date"
+              type="date"
+              value={reportEndDate}
+              max={format(new Date(), "yyyy-MM-dd")}
+              onChange={(event) => setReportEndDate(event.target.value || format(new Date(), "yyyy-MM-dd"))}
+              className="w-[165px]"
+            />
+          </div>
         </div>
       </div>
 
@@ -491,6 +546,12 @@ const TestStatistics: React.FC = () => {
           </div>
         </>
       )}
+
+      <MonthlyTestBreakdown
+        rows={monthlyBreakdown}
+        startDate={startOfMonth(subMonths(reportEnd, 11))}
+        endDate={reportEnd}
+      />
 
       <Dialog open={!!selectedStudentId} onOpenChange={(open) => !open && setSelectedStudentId(null)}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
