@@ -57,6 +57,7 @@ interface InstructorProfile {
   updated_at: string;
   subscription_status: string | null;
   subscription_expiry: string | null;
+  activation_code: string | null;
   role: string | null;
   last_active: string; // Used as "last login" proxy
   hoursThisWeek: number;
@@ -159,6 +160,29 @@ const AdminInstructors: React.FC = () => {
         }
       });
   
+      const activationCodes = new Map<string, string>();
+      const profileIds = filteredProfiles.map(profile => profile.id).filter(Boolean);
+      if (profileIds.length > 0) {
+        const { data: claims, error: claimsError } = await supabase
+          .from("subscription_claims")
+          .select("user_id, stripe_session_id, created_at")
+          .in("user_id", profileIds)
+          .not("stripe_session_id", "is", null)
+          .order("created_at", { ascending: false })
+          .range(0, 9999);
+
+        if (claimsError) {
+          console.warn("Could not fetch instructor activation codes:", claimsError);
+        } else {
+          (claims || []).forEach(claim => {
+            const code = typeof claim.stripe_session_id === "string" ? claim.stripe_session_id.trim() : "";
+            if (code && claim.user_id && !activationCodes.has(claim.user_id)) {
+              activationCodes.set(claim.user_id, code);
+            }
+          });
+        }
+      }
+
       const formatted: InstructorProfile[] = filteredProfiles.map(p => ({
         id: p.id,
         first_name: p.first_name,
@@ -169,6 +193,7 @@ const AdminInstructors: React.FC = () => {
         updated_at: p.updated_at,
         subscription_status: p.subscription_status,
         subscription_expiry: p.subscription_expiry,
+        activation_code: activationCodes.get(p.id) || null,
         role: p.role,
         last_active: p.updated_at
       }));
@@ -185,6 +210,23 @@ const AdminInstructors: React.FC = () => {
   useEffect(() => {
     if (!isSessionLoading) fetchInstructors();
   }, [isSessionLoading, fetchInstructors]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const channel = supabase
+      .channel(`admin-instructor-activation-codes-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "subscription_claims" },
+        () => fetchInstructors(),
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [fetchInstructors, user]);
 
   const handleDeleteAccount = async (instructorId: string) => {
     setIsDeleting(instructorId);
@@ -206,8 +248,9 @@ const AdminInstructors: React.FC = () => {
   const filteredInstructors = instructors.filter(i => {
     const fullName = `${i.first_name || ''} ${i.last_name || ''}`.toLowerCase();
     const email = (i.email || '').toLowerCase();
+    const activationCode = (i.activation_code || '').toLowerCase();
     const search = searchTerm.toLowerCase();
-    return fullName.includes(search) || email.includes(search);
+    return fullName.includes(search) || email.includes(search) || activationCode.includes(search);
   });
 
   const handleManageSub = (instructor: InstructorProfile) => {
@@ -264,7 +307,7 @@ const AdminInstructors: React.FC = () => {
             <div className="relative w-full sm:w-72">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input 
-                placeholder="Search instructors..." 
+                placeholder="Search instructors or codes..."
                 className="pl-9"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -279,6 +322,7 @@ const AdminInstructors: React.FC = () => {
                               <TableRow className="bg-muted/50">
                                 <TableHead className="w-[200px]">Instructor</TableHead>
                                 <TableHead>Status</TableHead>
+                                <TableHead>Activation Code</TableHead>
                                 <TableHead>Expiry Date</TableHead>
                                 <TableHead className="text-center">Students</TableHead>
                                 <TableHead className="text-center">Last Login</TableHead>
@@ -289,7 +333,7 @@ const AdminInstructors: React.FC = () => {
               <TableBody>
                 {filteredInstructors.length === 0 ? (
                                   <TableRow>
-                                    <TableCell colSpan={7} className="h-32 text-center text-muted-foreground italic">No instructors found.</TableCell>
+                                    <TableCell colSpan={8} className="h-32 text-center text-muted-foreground italic">No instructors found.</TableCell>
                                   </TableRow>
                                 ) : (
                   filteredInstructors.map((instructor) => {
@@ -312,6 +356,13 @@ const AdminInstructors: React.FC = () => {
                           </div>
                         </TableCell>
                         <TableCell>{getStatusBadge(instructor.subscription_status)}</TableCell>
+                        <TableCell className="min-w-[180px]">
+                          {instructor.activation_code ? (
+                            <span className="font-mono text-xs font-bold break-all">{instructor.activation_code}</span>
+                          ) : (
+                            <span className="text-xs text-muted-foreground italic">Not recorded</span>
+                          )}
+                        </TableCell>
                         <TableCell>
                           {instructor.subscription_expiry ? (
                             <div className={cn(
