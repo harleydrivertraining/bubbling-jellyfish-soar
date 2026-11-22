@@ -19,11 +19,24 @@ CREATE POLICY "Users can insert own claims" ON subscription_claims
 CREATE POLICY "Users can view own claims" ON subscription_claims
   FOR SELECT USING (auth.uid() = user_id);
 
--- Owners can view and update all claims
-CREATE POLICY "Owners can manage all claims" ON subscription_claims
-  USING (
-    EXISTS (
-      SELECT 1 FROM profiles
-      WHERE profiles.id = auth.uid() AND profiles.role = 'owner'
-    )
+-- Resolve owner access through a SECURITY DEFINER helper so profile RLS cannot
+-- hide newly submitted claims from the owner page.
+CREATE OR REPLACE FUNCTION public.is_owner()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = auth.uid() AND lower(role) = 'owner'
   );
+$$;
+
+DROP POLICY IF EXISTS "Owners can manage all claims" ON subscription_claims;
+CREATE POLICY "Owners can manage all claims" ON subscription_claims
+  FOR ALL
+  TO authenticated
+  USING (public.is_owner())
+  WITH CHECK (public.is_owner());

@@ -57,17 +57,18 @@ const Subscription: React.FC = () => {
     setIsActivating(true);
     try {
       // 1. Record the claim for owner verification
+      const enteredCode = code.trim();
       const { error: claimError } = await supabase
         .from("subscription_claims")
         .insert({
           user_id: user.id,
-          stripe_session_id: code.trim(),
+          stripe_session_id: enteredCode,
           status: 'pending'
         });
 
       if (claimError) throw claimError;
 
-      // 2. Update the profile to active immediately to give them access
+      // Keep the submitted code recorded even if the separate profile update fails.
       const { error: profileError } = await supabase
         .from("profiles")
         .update({
@@ -76,7 +77,12 @@ const Subscription: React.FC = () => {
         })
         .eq("id", user.id);
 
-      if (profileError) throw profileError;
+      if (profileError) {
+        console.error("Profile activation update failed after claim was recorded:", profileError);
+        showSuccess("Your activation code was submitted for review.");
+        setIsActivating(false);
+        return;
+      }
 
       showSuccess("Pro features activated! Welcome back.");
       await refreshProfile();

@@ -53,7 +53,8 @@ const AdminActivationClaims: React.FC = () => {
         .from("subscription_claims")
         .select("id, user_id, stripe_session_id, status, created_at")
         .not("stripe_session_id", "is", null)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .range(0, 9999);
 
       if (claimsError) throw claimsError;
 
