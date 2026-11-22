@@ -163,6 +163,20 @@ const AdminInstructors: React.FC = () => {
       const activationCodes = new Map<string, string>();
       const profileIds = filteredProfiles.map(profile => profile.id).filter(Boolean);
       if (profileIds.length > 0) {
+        const { data: profileCodes, error: profileCodesError } = await supabase
+          .from("profiles")
+          .select("id, activation_code")
+          .in("id", profileIds);
+
+        if (!profileCodesError) {
+          (profileCodes || []).forEach(profile => {
+            const code = typeof profile.activation_code === "string" ? profile.activation_code.trim() : "";
+            if (code) activationCodes.set(profile.id, code);
+          });
+        } else {
+          console.warn("Profile activation_code column is not available yet; using claim records:", profileCodesError);
+        }
+
         const { data: claims, error: claimsError } = await supabase
           .from("subscription_claims")
           .select("user_id, stripe_session_id, created_at")
@@ -172,7 +186,7 @@ const AdminInstructors: React.FC = () => {
           .range(0, 9999);
 
         if (claimsError) {
-          console.warn("Could not fetch instructor activation codes:", claimsError);
+          console.warn("Could not fetch instructor activation claims:", claimsError);
         } else {
           (claims || []).forEach(claim => {
             const code = typeof claim.stripe_session_id === "string" ? claim.stripe_session_id.trim() : "";

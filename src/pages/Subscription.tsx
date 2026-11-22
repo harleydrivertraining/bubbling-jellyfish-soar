@@ -84,6 +84,15 @@ const Subscription: React.FC = () => {
         return;
       }
 
+      const { error: codeProfileError } = await supabase
+        .from("profiles")
+        .update({ activation_code: enteredCode })
+        .eq("id", user.id);
+
+      if (codeProfileError) {
+        console.warn("Could not copy activation code to the instructor profile:", codeProfileError);
+      }
+
       showSuccess("Pro features activated! Welcome back.");
       await refreshProfile();
       
