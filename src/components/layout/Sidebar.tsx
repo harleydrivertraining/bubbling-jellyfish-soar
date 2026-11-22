@@ -228,6 +228,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, logoUrl, onLinkClick }) 
                 Admin
               </div>
               <NavLink to="/admin/instructors" icon={Users} label="All Instructors" isCollapsed={isCollapsed} onLinkClick={onLinkClick} />
+              <NavLink to="/admin/activation-entries" icon={ClipboardCheck} label="Activation Entries" isCollapsed={isCollapsed} onLinkClick={onLinkClick} />
               <NavLink to="/admin/topics" icon={ShieldCheck} label="Default Topics" isCollapsed={isCollapsed} onLinkClick={onLinkClick} />
               <NavLink to="/admin/support" icon={LifeBuoy} label="Support Center" isCollapsed={isCollapsed} onLinkClick={onLinkClick} />
             </>

@@ -198,6 +198,7 @@ const Layout = () => {
     if (pathname === "/manage-topics") return "Manage Topics";
     if (pathname === "/admin/topics") return "Default Topics";
     if (pathname === "/admin/instructors") return "All Instructors";
+    if (pathname === "/admin/activation-entries") return "Activation Entries";
     if (pathname === "/mileage-tracker") return "Mileage Tracker";
     if (pathname === "/accounts") return "Accounts";
     if (pathname === "/support") return "Support";
