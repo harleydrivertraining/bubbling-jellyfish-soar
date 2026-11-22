@@ -96,6 +96,23 @@ const AdminActivationClaims: React.FC = () => {
     if (!isSessionLoading) fetchClaims();
   }, [fetchClaims, isSessionLoading]);
 
+  useEffect(() => {
+    if (!user) return;
+
+    const channel = supabase
+      .channel(`admin-activation-claims-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "subscription_claims" },
+        () => fetchClaims(),
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [fetchClaims, user]);
+
   const filteredClaims = useMemo(() => {
     const search = searchTerm.trim().toLowerCase();
     if (!search) return claims;

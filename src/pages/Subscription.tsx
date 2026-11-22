@@ -57,22 +57,26 @@ const Subscription: React.FC = () => {
     setIsActivating(true);
     try {
       // 1. Record the claim for owner verification
-      await supabase
+      const { error: claimError } = await supabase
         .from("subscription_claims")
-        .upsert({
+        .insert({
           user_id: user.id,
           stripe_session_id: code.trim(),
           status: 'pending'
-        }, { onConflict: 'stripe_session_id' });
+        });
+
+      if (claimError) throw claimError;
 
       // 2. Update the profile to active immediately to give them access
-      await supabase
+      const { error: profileError } = await supabase
         .from("profiles")
-        .update({ 
+        .update({
           subscription_status: 'active',
           updated_at: new Date().toISOString()
         })
         .eq("id", user.id);
+
+      if (profileError) throw profileError;
 
       showSuccess("Pro features activated! Welcome back.");
       await refreshProfile();
