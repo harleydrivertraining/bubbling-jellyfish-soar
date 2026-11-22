@@ -98,7 +98,7 @@ const AdminInstructors: React.FC = () => {
       }
 
       const { data: profiles, error: profilesError } = await supabase
-        .rpc('get_all_users_for_admin');
+        .rpc('get_all_users_with_activation_codes');
 
       if (profilesError) {
               const { data: fallbackData, error: fallbackError } = await supabase
@@ -161,6 +161,11 @@ const AdminInstructors: React.FC = () => {
       });
   
       const activationCodes = new Map<string, string>();
+      filteredProfiles.forEach(profile => {
+        const code = typeof profile.activation_code === "string" ? profile.activation_code.trim() : "";
+        if (code) activationCodes.set(profile.id, code);
+      });
+
       const profileIds = filteredProfiles.map(profile => profile.id).filter(Boolean);
       if (profileIds.length > 0) {
         const { data: profileCodes, error: profileCodesError } = await supabase

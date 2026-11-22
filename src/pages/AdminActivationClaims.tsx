@@ -49,41 +49,22 @@ const AdminActivationClaims: React.FC = () => {
         return;
       }
 
-      const { data: claimData, error: claimsError } = await supabase
-        .from("subscription_claims")
-        .select("id, user_id, stripe_session_id, status, created_at")
-        .not("stripe_session_id", "is", null)
-        .order("created_at", { ascending: false })
-        .range(0, 9999);
+      const { data: entries, error: entriesError } = await supabase
+        .rpc("get_admin_activation_entries");
 
-      if (claimsError) throw claimsError;
+      if (entriesError) throw entriesError;
 
-      const usableClaims = (claimData || []).filter(
-        (claim) => typeof claim.stripe_session_id === "string" && claim.stripe_session_id.trim().length > 0,
-      );
-      const userIds = Array.from(new Set(usableClaims.map((claim) => claim.user_id).filter(Boolean)));
-
-      const { data: profileData, error: profilesError } = userIds.length
-        ? await supabase.from("profiles").select("id, first_name, last_name, email").in("id", userIds)
-        : { data: [], error: null };
-
-      if (profilesError) throw profilesError;
-
-      const profilesById = new Map((profileData || []).map((profile) => [profile.id, profile]));
       setClaims(
-        usableClaims.map((claim) => {
-          const profile = profilesById.get(claim.user_id);
-          return {
-            id: claim.id,
-            user_id: claim.user_id,
-            activationText: claim.stripe_session_id.trim(),
-            status: claim.status || "pending",
-            created_at: claim.created_at,
-            first_name: profile?.first_name || null,
-            last_name: profile?.last_name || null,
-            email: profile?.email || null,
-          };
-        }),
+        (entries || []).map((entry) => ({
+          id: entry.claim_id,
+          user_id: entry.user_id,
+          activationText: entry.activation_code,
+          status: entry.status || "pending",
+          created_at: entry.created_at,
+          first_name: entry.first_name || null,
+          last_name: entry.last_name || null,
+          email: entry.email || null,
+        })),
       );
     } catch (error: any) {
       console.error("Error fetching manual activation entries:", error);
