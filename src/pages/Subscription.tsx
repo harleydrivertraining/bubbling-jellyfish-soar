@@ -18,7 +18,7 @@ const PLANS = [
     id: "pro_monthly",
     name: "Monthly Pro",
     price: "3.99",
-    interval: "month",
+    intervalLabel: "/month",
     subscriptionUrl: "https://www.paypal.com/webapps/billing/plans/subscribe?plan_id=P-8W475365B2106821DNHT2ZYA",
     description: "Full access to all professional instructor features.",
     features: [
@@ -29,7 +29,26 @@ const PLANS = [
       "Student App Access",
       "AI Assistant Included"
     ],
-    highlight: true
+    highlight: true,
+    special: false
+  },
+  {
+    id: "black_friday_lifetime",
+    name: "Black Friday Special Offer",
+    price: "19.99",
+    intervalLabel: "One Off Payment",
+    subscriptionUrl: "https://www.paypal.com/ncp/payment/LSS5JFX83XLZA",
+    description: "All professional instructor features with lifetime access.",
+    features: [
+      "Unlimited Students",
+      "Full Schedule Management",
+      "Progress Tracking & Reports",
+      "Financial Accounts & Mileage",
+      "Student App Access",
+      "AI Assistant Included"
+    ],
+    highlight: true,
+    special: true
   }
 ];
 
@@ -158,6 +177,11 @@ const Subscription: React.FC = () => {
           )}>
             <CardHeader className="p-5 sm:p-6">
               <div className="flex flex-col items-start">
+                {plan.special && !isSubscribed && (
+                  <Badge className="bg-amber-500 text-white font-black px-3 py-1 rounded-full mb-4">
+                    <Sparkles className="h-3.5 w-3.5 mr-1.5" /> Black Friday Special
+                  </Badge>
+                )}
                 {isSubscribed && (
                   <Badge className="bg-green-600 font-bold px-3 py-1 rounded-full mb-4">
                     <Zap className="h-3.5 w-3.5 mr-1.5" /> Active Plan
@@ -168,7 +192,7 @@ const Subscription: React.FC = () => {
               </div>
               <div className="mt-4 flex items-baseline gap-1">
                 <span className="text-3xl sm:text-4xl font-black">£{plan.price}</span>
-                <span className="text-muted-foreground font-medium text-sm">/{plan.interval}</span>
+                <span className="text-muted-foreground font-medium text-sm">{plan.intervalLabel}</span>
               </div>
             </CardHeader>
 
@@ -189,7 +213,7 @@ const Subscription: React.FC = () => {
                   <Button asChild className="w-full font-black h-14 text-lg shadow-lg hover:scale-[1.02] transition-transform bg-[#0070ba] hover:bg-[#005ea6]">
                     <a href={plan.subscriptionUrl} target="_self">
                       <CreditCard className="mr-2 h-5 w-5" />
-                      Subscribe with PayPal
+                      {plan.special ? "Get Lifetime Access" : "Subscribe with PayPal"}
                     </a>
                   </Button>
                   <p className="text-[10px] text-center text-muted-foreground italic">
