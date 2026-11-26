@@ -173,16 +173,16 @@ const Subscription: React.FC = () => {
           <Card key={plan.id} className={cn(
             "relative flex flex-col transition-all duration-300 hover:shadow-xl border-2",
             plan.highlight ? "border-primary shadow-md" : "border-muted",
-            isSubscribed && "border-green-500/50 bg-green-50/5"
+            isSubscribed && !plan.special && "border-green-500/50 bg-green-50/5"
           )}>
             <CardHeader className="p-5 sm:p-6">
               <div className="flex flex-col items-start">
-                {plan.special && !isSubscribed && (
+                {plan.special && (
                   <Badge className="bg-amber-500 text-white font-black px-3 py-1 rounded-full mb-4">
                     <Sparkles className="h-3.5 w-3.5 mr-1.5" /> Black Friday Special
                   </Badge>
                 )}
-                {isSubscribed && (
+                {isSubscribed && !plan.special && (
                   <Badge className="bg-green-600 font-bold px-3 py-1 rounded-full mb-4">
                     <Zap className="h-3.5 w-3.5 mr-1.5" /> Active Plan
                   </Badge>
@@ -208,7 +208,7 @@ const Subscription: React.FC = () => {
                 ))}
               </ul>
 
-              {!isSubscribed && (
+              {(!isSubscribed || plan.special) && (
                 <div className="space-y-4">
                   <Button asChild className="w-full font-black h-14 text-lg shadow-lg hover:scale-[1.02] transition-transform bg-[#0070ba] hover:bg-[#005ea6]">
                     <a href={plan.subscriptionUrl} target="_self">
@@ -223,7 +223,7 @@ const Subscription: React.FC = () => {
               )}
             </CardContent>
 
-            {isSubscribed && (
+            {isSubscribed && !plan.special && (
               <CardFooter className="p-5 sm:p-6">
                 <Button 
                   className="w-full font-bold h-12 text-lg bg-green-600 hover:bg-green-700"
