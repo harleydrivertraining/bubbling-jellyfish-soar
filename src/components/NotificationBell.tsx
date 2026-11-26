@@ -279,7 +279,7 @@ const NotificationBell: React.FC = () => {
                       </Button>
                     </div>
                   </div>
-                  <p className="text-xs text-muted-foreground leading-normal">
+                  <p className="text-xs text-muted-foreground leading-normal whitespace-pre-line">
                     {notif.message}
                   </p>
                   <div className="flex items-center gap-1 text-[10px] text-muted-foreground font-medium pt-1">

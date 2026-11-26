@@ -68,6 +68,14 @@ const Subscription: React.FC = () => {
 
       if (claimError) throw claimError;
 
+      const { error: notificationError } = await supabase.rpc("notify_manual_activation", {
+        p_activation_code: enteredCode,
+      });
+
+      if (notificationError) {
+        console.error("Manual activation was recorded but the owner notification failed:", notificationError);
+      }
+
       // Keep the submitted code recorded even if the separate profile update fails.
       const { error: profileError } = await supabase
         .from("profiles")
