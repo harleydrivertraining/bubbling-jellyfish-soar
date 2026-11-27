@@ -205,6 +205,7 @@ const Layout = () => {
     if (pathname === "/admin/support") return "Admin Support";
     if (pathname === "/pending-requests") return "Pending Requests";
     if (pathname === "/messages") return "Messages";
+    if (pathname === "/waiting-list") return "Waiting List";
     if (pathname === "/settings") return "Settings";
     return "Instructor App";
   };

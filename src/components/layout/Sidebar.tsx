@@ -83,6 +83,7 @@ const DEFAULT_NAV_ITEMS = [
   { id: "dashboard", to: "/", icon: LayoutDashboard, label: "Dashboard" },
   { id: "schedule", to: "/schedule", icon: CalendarDays, label: "Schedule" },
   { id: "todo", to: "/todo", icon: ListTodo, label: "To Do List" },
+  { id: "waiting-list", to: "/waiting-list", icon: ListChecks, label: "Waiting List" },
   { id: "students", to: "/students", icon: Users, label: "Students" },
   { id: "messages", to: "/messages", icon: MessageSquare, label: "Messages" },
   { id: "lessons", to: "/lessons", icon: BookOpen, label: "Lessons" },

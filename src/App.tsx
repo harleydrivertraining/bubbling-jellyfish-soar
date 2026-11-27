@@ -39,6 +39,7 @@ const Accounts = lazy(() => import("./pages/Accounts"));
 const PendingRequests = lazy(() => import("./pages/PendingRequests"));
 const InstructorMessages = lazy(() => import("./pages/InstructorMessages"));
 const TodoList = lazy(() => import("./pages/TodoList"));
+const WaitingList = lazy(() => import("./pages/WaitingList"));
 const Subscription = lazy(() => import("./pages/Subscription"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Login = lazy(() => import("./pages/Login"));
@@ -131,6 +132,7 @@ const AppContent = () => {
           <Route path="pending-requests" element={<PendingRequests />} />
           <Route path="messages" element={<InstructorMessages />} />
           <Route path="todo" element={<TodoList />} />
+          <Route path="waiting-list" element={<WaitingList />} />
           <Route path="public-profile" element={<PublicProfileManagement />} />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<NotFound />} />
