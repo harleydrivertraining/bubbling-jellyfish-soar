@@ -32,6 +32,7 @@ import {
   Zap,
   Infinity,
   ListTodo,
+  ListChecks,
   Wallet
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -67,6 +68,14 @@ interface Booking {
   };
 }
 
+interface WaitingListDashboardEntry {
+  id: string;
+  studentName: string;
+  list_type: "general" | "monthly";
+  start_month: string | null;
+  availability: { day: string; start: string; end: string }[];
+}
+
 type RevenueTimeframe = "daily" | "weekly" | "monthly";
 
 const DEFAULT_WIDGETS: DashboardWidget[] = [
@@ -79,6 +88,7 @@ const DEFAULT_WIDGETS: DashboardWidget[] = [
   { id: "service_info", label: "Vehicle Service", visible: true },
   { id: "pending_income", label: "Pending Income", visible: true },
   { id: "prepaid_info", label: "Pre-Paid Hours", visible: true },
+  { id: "waiting_list", label: "Waiting List", visible: true },
 ];
 
 const Dashboard: React.FC = () => {
@@ -148,6 +158,40 @@ const Dashboard: React.FC = () => {
         .eq("user_id", user!.id)
         .eq("is_past_student", false);
       return count || 0;
+    },
+    enabled: !!user && isInstructor,
+  });
+
+  const { data: waitingListEntries } = useQuery<WaitingListDashboardEntry[]>({
+    queryKey: ["dashboard-waiting-list", user?.id],
+    queryFn: async () => {
+      const { data: entries, error: entriesError } = await supabase
+        .from("waiting_list_entries")
+        .select("id, student_id, list_type, start_month, availability")
+        .eq("user_id", user!.id)
+        .order("created_at", { ascending: false })
+        .limit(6);
+
+      if (entriesError) throw entriesError;
+      if (!entries?.length) return [];
+
+      const studentIds = Array.from(new Set(entries.map((entry) => entry.student_id)));
+      const { data: students, error: studentsError } = await supabase
+        .from("students")
+        .select("id, name")
+        .eq("user_id", user!.id)
+        .in("id", studentIds);
+
+      if (studentsError) throw studentsError;
+      const studentNames = new Map((students || []).map((student) => [student.id, student.name]));
+
+      return entries.map((entry: any) => ({
+        id: entry.id,
+        studentName: studentNames.get(entry.student_id) || "Unknown student",
+        list_type: entry.list_type,
+        start_month: entry.start_month,
+        availability: Array.isArray(entry.availability) ? entry.availability : [],
+      }));
     },
     enabled: !!user && isInstructor,
   });
@@ -515,6 +559,52 @@ const Dashboard: React.FC = () => {
         );
       case "todo_list":
         return <DashboardTodoWidget key={id} />;
+      case "waiting_list": {
+        const waitingEntries = waitingListEntries || [];
+        return (
+          <Card key={id} className="shadow-md h-full">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+              <CardTitle className="flex items-center gap-2 text-lg font-bold">
+                <ListChecks className="h-5 w-5 text-primary" />
+                Waiting List
+              </CardTitle>
+              <Button asChild variant="outline" size="sm">
+                <Link to="/waiting-list">View Full List</Link>
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {waitingEntries.length === 0 ? (
+                <div className="py-8 text-center">
+                  <p className="text-sm text-muted-foreground">No students are currently on the waiting list.</p>
+                  <Button asChild variant="link" size="sm" className="mt-1">
+                    <Link to="/waiting-list">Add a student</Link>
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {waitingEntries.map((entry) => (
+                    <div key={entry.id} className="flex flex-col gap-1 rounded-lg border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="font-bold">{entry.studentName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {entry.list_type === "monthly" && entry.start_month
+                            ? `Starting ${format(new Date(`${entry.start_month}T00:00:00`), "MMMM yyyy")}`
+                            : "General waiting list"}
+                        </p>
+                      </div>
+                      <p className="text-xs text-muted-foreground sm:max-w-[55%] sm:text-right">
+                        {entry.availability.length > 0
+                          ? entry.availability.map((slot) => `${slot.day.slice(0, 3)} ${slot.start}–${slot.end}`).join(" · ")
+                          : "No availability recorded"}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        );
+      }
       case "upcoming_lessons": {
         const upcoming = bookingsData || [];
         const displayed = showAllLessons ? upcoming : upcoming.slice(0, 3);
@@ -723,8 +813,9 @@ const Dashboard: React.FC = () => {
             <div key={widget.id} className={cn(
               widget.id === "quick_stats" && "lg:col-span-3",
               widget.id === "pending_requests" && "lg:col-span-3",
+              widget.id === "waiting_list" && "lg:col-span-3",
               widget.id === "upcoming_lessons" && "lg:col-span-1 lg:row-span-2",
-              (widget.id !== "quick_stats" && widget.id !== "upcoming_lessons" && widget.id !== "pending_requests") && "lg:col-span-1"
+              (widget.id !== "quick_stats" && widget.id !== "upcoming_lessons" && widget.id !== "pending_requests" && widget.id !== "waiting_list") && "lg:col-span-1"
             )}>
               {renderWidget(widget.id)}
             </div>

@@ -3,11 +3,12 @@
 import React, { useState, useCallback, useEffect } from "react";
 import CalendarComponent from "@/components/Calendar";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, RefreshCcw, ClipboardCheck, Settings2 } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PlusCircle, RefreshCcw, ClipboardCheck, Settings2, ListChecks, Clock3 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import AddBookingForm from "@/components/AddBookingForm";
 import BookingSettingsForm from "@/components/BookingSettingsForm";
-import { addMinutes, startOfMonth, endOfMonth, addMonths, subMonths, differenceInMinutes, parseISO, isValid } from "date-fns";
+import { addMinutes, startOfMonth, endOfMonth, addMonths, subMonths, differenceInMinutes, parseISO, isValid, format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/auth/SessionContextProvider";
 import { showError, showSuccess } from "@/utils/toast";
@@ -157,6 +158,40 @@ const Schedule: React.FC = () => {
     enabled: !!user && !isSessionLoading,
   });
 
+  const { data: monthlyWaitingEntries = [] } = useQuery({
+    queryKey: ["schedule-monthly-waiting", user?.id, format(currentCalendarDate, "yyyy-MM")],
+    queryFn: async () => {
+      const monthStart = format(startOfMonth(currentCalendarDate), "yyyy-MM-dd");
+      const { data: entries, error: entriesError } = await supabase
+        .from("waiting_list_entries")
+        .select("id, student_id, availability, notes, created_at")
+        .eq("user_id", user!.id)
+        .eq("list_type", "monthly")
+        .eq("start_month", monthStart)
+        .order("created_at", { ascending: true });
+
+      if (entriesError) throw entriesError;
+      if (!entries?.length) return [];
+
+      const studentIds = Array.from(new Set(entries.map((entry) => entry.student_id)));
+      const { data: students, error: studentsError } = await supabase
+        .from("students")
+        .select("id, name")
+        .eq("user_id", user!.id)
+        .in("id", studentIds);
+
+      if (studentsError) throw studentsError;
+      const studentNames = new Map((students || []).map((student) => [student.id, student.name]));
+
+      return entries.map((entry: any) => ({
+        ...entry,
+        studentName: studentNames.get(entry.student_id) || "Unknown student",
+        availability: Array.isArray(entry.availability) ? entry.availability : [],
+      }));
+    },
+    enabled: !!user && !isSessionLoading,
+  });
+
   const handleMarkAsPaid = async (bookingId: string) => {
     if (!user) return;
     const { error } = await supabase.from("bookings").update({ is_paid: true }).eq("id", bookingId);
@@ -233,6 +268,35 @@ const Schedule: React.FC = () => {
           defaultEndHour={calendarHours.end}
         />
       </div>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <ListChecks className="h-5 w-5 text-primary" />
+            Students Waiting to Start in {format(currentCalendarDate, "MMMM yyyy")}
+          </CardTitle>
+          <CardDescription>Monthly waiting-list students for the month currently shown on the calendar.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {monthlyWaitingEntries.length === 0 ? (
+            <p className="py-3 text-sm text-muted-foreground">No students are waiting to start in this month.</p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {monthlyWaitingEntries.map((entry: any) => (
+                <div key={entry.id} className="rounded-lg border bg-muted/20 p-3">
+                  <p className="font-bold">{entry.studentName}</p>
+                  {entry.availability.length > 0 && (
+                    <div className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground">
+                      <Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span>{entry.availability.map((slot: any) => `${slot.day.slice(0, 3)} ${slot.start}–${slot.end}`).join(" · ")}</span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="flex flex-col gap-4">
         <Button asChild variant="outline" className={cn(
