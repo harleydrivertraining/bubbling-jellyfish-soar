@@ -160,7 +160,7 @@ const Schedule: React.FC = () => {
   });
 
   const { data: monthlyWaitingEntries = [] } = useQuery({
-    queryKey: ["schedule-monthly-waiting", user?.id, format(currentCalendarDate, "yyyy-MM")],
+    queryKey: ["schedule-monthly-waiting-v2", user?.id, format(currentCalendarDate, "yyyy-MM")],
     queryFn: async () => {
       const monthStart = format(startOfMonth(currentCalendarDate), "yyyy-MM-dd");
       const { data: entries, error: entriesError } = await supabase
@@ -194,8 +194,12 @@ const Schedule: React.FC = () => {
   });
 
   const availableCalendarSlots = events
-    .filter((event: any) => event.resource?.status === "available")
-    .map((event: any) => ({ start: event.start, end: event.end, status: "available" }));
+    .map((event: any) => ({
+      start: event.start,
+      end: event.end,
+      status: event.resource?.status,
+      lessonType: event.resource?.lesson_type,
+    }));
   const monthlyWaitingEntriesWithMatches = monthlyWaitingEntries.map((entry: any) => ({
     ...entry,
     hasMatchingSlot: hasMatchingAvailableSlot(

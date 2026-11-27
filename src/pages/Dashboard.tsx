@@ -165,7 +165,7 @@ const Dashboard: React.FC = () => {
   });
 
   const { data: waitingListEntries } = useQuery<WaitingListDashboardEntry[]>({
-    queryKey: ["dashboard-waiting-list", user?.id],
+    queryKey: ["dashboard-waiting-list-v2", user?.id],
     queryFn: async () => {
       const [{ data: entries, error: entriesError }, { data: availableSlots, error: slotsError }] = await Promise.all([
         supabase
@@ -176,9 +176,8 @@ const Dashboard: React.FC = () => {
           .limit(6),
         supabase
           .from("bookings")
-          .select("start_time, end_time")
+          .select("start_time, end_time, status, lesson_type")
           .eq("user_id", user!.id)
-          .eq("status", "available")
           .gte("start_time", new Date().toISOString())
           .order("start_time", { ascending: true }),
       ]);
@@ -204,7 +203,16 @@ const Dashboard: React.FC = () => {
           list_type: entry.list_type,
           start_month: entry.start_month,
           availability,
-          hasMatchingSlot: hasMatchingAvailableSlot(availability, availableSlots || [], entry.start_month),
+          hasMatchingSlot: hasMatchingAvailableSlot(
+            availability,
+            (availableSlots || []).map((slot: any) => ({
+              start: slot.start_time,
+              end: slot.end_time,
+              status: slot.status,
+              lessonType: slot.lesson_type,
+            })),
+            entry.start_month,
+          ),
         };
       });
     },

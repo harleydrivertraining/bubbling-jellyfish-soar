@@ -10,6 +10,7 @@ export interface AvailableScheduleSlot {
   start: Date | string;
   end: Date | string;
   status?: string;
+  lessonType?: string;
 }
 
 const timeToMinutes = (time: string) => {
@@ -23,7 +24,8 @@ export const hasMatchingAvailableSlot = (
   startMonth?: string | null,
 ) => {
   return scheduleSlots.some((slot) => {
-    if (slot.status && slot.status !== "available") return false;
+    const isAvailable = slot.status?.toLowerCase() === "available" || slot.lessonType?.toLowerCase() === "availability";
+    if (!isAvailable) return false;
 
     const slotStart = slot.start instanceof Date ? slot.start : new Date(slot.start);
     const slotEnd = slot.end instanceof Date ? slot.end : new Date(slot.end);
