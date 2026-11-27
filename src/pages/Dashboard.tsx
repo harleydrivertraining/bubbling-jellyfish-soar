@@ -52,6 +52,7 @@ import DashboardCustomizer, { DashboardWidget } from "@/components/DashboardCust
 import OwnerDashboard from "./OwnerDashboard";
 import StudentDashboard from "./StudentDashboard";
 import DashboardTodoWidget from "@/components/DashboardTodoWidget";
+import { hasMatchingAvailableSlot, availabilitySummary } from "@/utils/waiting-list";
 import { useQuery, useQueryClient, useIsFetching } from "@tanstack/react-query";
 
 interface Booking {
@@ -74,6 +75,7 @@ interface WaitingListDashboardEntry {
   list_type: "general" | "monthly";
   start_month: string | null;
   availability: { day: string; start: string; end: string }[];
+  hasMatchingSlot: boolean;
 }
 
 type RevenueTimeframe = "daily" | "weekly" | "monthly";
@@ -165,14 +167,24 @@ const Dashboard: React.FC = () => {
   const { data: waitingListEntries } = useQuery<WaitingListDashboardEntry[]>({
     queryKey: ["dashboard-waiting-list", user?.id],
     queryFn: async () => {
-      const { data: entries, error: entriesError } = await supabase
-        .from("waiting_list_entries")
-        .select("id, student_id, list_type, start_month, availability")
-        .eq("user_id", user!.id)
-        .order("created_at", { ascending: false })
-        .limit(6);
+      const [{ data: entries, error: entriesError }, { data: availableSlots, error: slotsError }] = await Promise.all([
+        supabase
+          .from("waiting_list_entries")
+          .select("id, student_id, list_type, start_month, availability")
+          .eq("user_id", user!.id)
+          .order("created_at", { ascending: false })
+          .limit(6),
+        supabase
+          .from("bookings")
+          .select("start_time, end_time")
+          .eq("user_id", user!.id)
+          .eq("status", "available")
+          .gte("start_time", new Date().toISOString())
+          .order("start_time", { ascending: true }),
+      ]);
 
       if (entriesError) throw entriesError;
+      if (slotsError) throw slotsError;
       if (!entries?.length) return [];
 
       const studentIds = Array.from(new Set(entries.map((entry) => entry.student_id)));
@@ -185,13 +197,16 @@ const Dashboard: React.FC = () => {
       if (studentsError) throw studentsError;
       const studentNames = new Map((students || []).map((student) => [student.id, student.name]));
 
-      return entries.map((entry: any) => ({
-        id: entry.id,
-        studentName: studentNames.get(entry.student_id) || "Unknown student",
-        list_type: entry.list_type,
-        start_month: entry.start_month,
-        availability: Array.isArray(entry.availability) ? entry.availability : [],
-      }));
+      return entries.map((entry: any) => {
+        const availability = Array.isArray(entry.availability) ? entry.availability : [];        return {
+          id: entry.id,
+          studentName: studentNames.get(entry.student_id) || "Unknown student",
+          list_type: entry.list_type,
+          start_month: entry.start_month,
+          availability,
+          hasMatchingSlot: hasMatchingAvailableSlot(availability, availableSlots || [], entry.start_month),
+        };
+      });
     },
     enabled: !!user && isInstructor,
   });
@@ -583,7 +598,10 @@ const Dashboard: React.FC = () => {
               ) : (
                 <div className="space-y-2">
                   {waitingEntries.map((entry) => (
-                    <div key={entry.id} className="flex flex-col gap-1 rounded-lg border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div key={entry.id} className={cn(
+                      "flex flex-col gap-1 rounded-lg border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between",
+                      entry.hasMatchingSlot && "border-green-500 bg-green-50/80"
+                    )}>
                       <div>
                         <p className="font-bold">{entry.studentName}</p>
                         <p className="text-xs text-muted-foreground">
@@ -592,11 +610,16 @@ const Dashboard: React.FC = () => {
                             : "General waiting list"}
                         </p>
                       </div>
-                      <p className="text-xs text-muted-foreground sm:max-w-[55%] sm:text-right">
-                        {entry.availability.length > 0
-                          ? entry.availability.map((slot) => `${slot.day.slice(0, 3)} ${slot.start}–${slot.end}`).join(" · ")
-                          : "No availability recorded"}
-                      </p>
+                      <div className="flex flex-col items-start gap-1 sm:items-end">
+                        <p className="text-xs text-muted-foreground sm:max-w-[55%] sm:text-right">
+                          {availabilitySummary(entry.availability)}
+                        </p>
+                        {entry.hasMatchingSlot && (
+                          <span className="flex items-center gap-1 text-xs font-bold text-green-700">
+                            <Check className="h-3.5 w-3.5" /> Matching slot available
+                          </span>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>

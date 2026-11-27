@@ -4,7 +4,7 @@ import React, { useState, useCallback, useEffect } from "react";
 import CalendarComponent from "@/components/Calendar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { PlusCircle, RefreshCcw, ClipboardCheck, Settings2, ListChecks, Clock3 } from "lucide-react";
+import { PlusCircle, RefreshCcw, ClipboardCheck, Settings2, ListChecks, Clock3, Check } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import AddBookingForm from "@/components/AddBookingForm";
 import BookingSettingsForm from "@/components/BookingSettingsForm";
@@ -16,6 +16,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import CalendarLegend from "@/components/CalendarLegend";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { hasMatchingAvailableSlot, availabilitySummary } from "@/utils/waiting-list";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 const Schedule: React.FC = () => {
@@ -192,6 +193,18 @@ const Schedule: React.FC = () => {
     enabled: !!user && !isSessionLoading,
   });
 
+  const availableCalendarSlots = events
+    .filter((event: any) => event.resource?.status === "available")
+    .map((event: any) => ({ start: event.start, end: event.end, status: "available" }));
+  const monthlyWaitingEntriesWithMatches = monthlyWaitingEntries.map((entry: any) => ({
+    ...entry,
+    hasMatchingSlot: hasMatchingAvailableSlot(
+      entry.availability,
+      availableCalendarSlots,
+      format(startOfMonth(currentCalendarDate), "yyyy-MM"),
+    ),
+  }));
+
   const handleMarkAsPaid = async (bookingId: string) => {
     if (!user) return;
     const { error } = await supabase.from("bookings").update({ is_paid: true }).eq("id", bookingId);
@@ -278,19 +291,29 @@ const Schedule: React.FC = () => {
           <CardDescription>Monthly waiting-list students for the month currently shown on the calendar.</CardDescription>
         </CardHeader>
         <CardContent>
-          {monthlyWaitingEntries.length === 0 ? (
+          {monthlyWaitingEntriesWithMatches.length === 0 ? (
             <p className="py-3 text-sm text-muted-foreground">No students are waiting to start in this month.</p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {monthlyWaitingEntries.map((entry: any) => (
-                <div key={entry.id} className="rounded-lg border bg-muted/20 p-3">
-                  <p className="font-bold">{entry.studentName}</p>
+              {monthlyWaitingEntriesWithMatches.map((entry: any) => (
+                <div
+                  key={entry.id}
+                  className={cn(
+                    "rounded-lg border bg-muted/20 p-3",
+                    entry.hasMatchingSlot && "border-green-500 bg-green-50/80"
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-bold">{entry.studentName}</p>
+                    {entry.hasMatchingSlot && <Check className="h-4 w-4 shrink-0 text-green-700" />}
+                  </div>
                   {entry.availability.length > 0 && (
                     <div className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground">
                       <Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <span>{entry.availability.map((slot: any) => `${slot.day.slice(0, 3)} ${slot.start}–${slot.end}`).join(" · ")}</span>
+                      <span>{availabilitySummary(entry.availability)}</span>
                     </div>
                   )}
+                  {entry.hasMatchingSlot && <p className="mt-1 text-xs font-bold text-green-700">Matching slot available</p>}
                 </div>
               ))}
             </div>
