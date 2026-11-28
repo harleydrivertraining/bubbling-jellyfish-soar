@@ -170,7 +170,7 @@ const AIAssistant: React.FC = () => {
               </div>
               <div className="flex items-center gap-1.5 mt-2 px-1">
                 <Command className="h-3 w-3 text-muted-foreground" />
-                <p className="text-[9px] text-muted-foreground font-medium">Try: "When can I fit a 90-minute lesson?" / "Any openings Friday?"</p>
+                <p className="text-[9px] text-muted-foreground font-medium">Try: "When can I fit a 90-minute lesson?" / "When is my next free space on Monday?"</p>
               </div>
             </div>
           </CardContent>

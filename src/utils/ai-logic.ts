@@ -708,14 +708,17 @@ export const processAICommand = async (text: string, userId: string, context?: a
         searchEnd = endOfWeek(now, { weekStartsOn: 1 });
         rangeLabel = "this week";
       } else if (/\bweekend\b/.test(input)) {
-        const saturday = now.getDay() === 6 ? today : now.getDay() === 0 ? subDays(today, 1) : nextDay(now, 6);
+        const saturday = now.getDay() === 6 ? today : now.getDay() === 0 ? subDays(today, 1) : startOfDay(nextDay(today, 6));
         searchStart = now.getDay() === 0 ? today : saturday;
         searchEnd = endOfDay(addDays(saturday, 1));
         rangeLabel = "this weekend";
       } else {
-        const requestedDay = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"].findIndex(day => input.includes(day));
+        const weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+        const requestedDay = weekdays.findIndex(day => input.includes(day));
         if (requestedDay !== -1) {
-          const dayDate = now.getDay() === requestedDay ? today : nextDay(now, requestedDay as any);
+          const dayOffset = (requestedDay - now.getDay() + 7) % 7;
+          const shouldSkipToday = dayOffset === 0 && /\bnext\b/.test(input);
+          const dayDate = addDays(today, dayOffset || (shouldSkipToday ? 7 : 0));
           searchStart = dayDate;
           searchEnd = endOfDay(dayDate);
           rangeLabel = `on ${format(dayDate, "EEEE")}`;
