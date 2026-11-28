@@ -71,6 +71,10 @@ const TestStatistics: React.FC = () => {
   
   const [studentFilter, setStudentFilter] = useState<StudentFilter>("all");
   const [studentSort, setStudentSort] = useState<StudentSort>("tests-desc");
+  const [nextTestOutcome, setNextTestOutcome] = useState<"pass" | "fail">("pass");
+  const [nextTestExaminerAction, setNextTestExaminerAction] = useState<"yes" | "no">("no");
+  const [nextTestDrivingFaults, setNextTestDrivingFaults] = useState("5");
+  const [nextTestSeriousFault, setNextTestSeriousFault] = useState<"yes" | "no">("no");
 
   const fetchTests = useCallback(async () => {
     if (!user) {
@@ -237,6 +241,22 @@ const TestStatistics: React.FC = () => {
     };
   }, [filteredTests, studentFilter, studentSort]);
 
+  const projectedStats = useMemo(() => {
+    const drivingFaults = Math.max(0, Number(nextTestDrivingFaults) || 0);
+    const hypotheticalTest: DrivingTest = {
+      id: "next-test-preview",
+      student_id: "next-test-preview",
+      student_name: "Next test",
+      test_date: format(new Date(), "yyyy-MM-dd"),
+      passed: nextTestOutcome === "pass",
+      driving_faults: drivingFaults,
+      serious_faults: nextTestSeriousFault === "yes" ? 1 : 0,
+      examiner_action: nextTestExaminerAction === "yes",
+    };
+
+    return calculateMetrics([...filteredTests, hypotheticalTest]);
+  }, [filteredTests, nextTestDrivingFaults, nextTestOutcome, nextTestExaminerAction, nextTestSeriousFault]);
+
   const selectedStudentTests = useMemo(() => {
     if (!selectedStudentId) return [];
     return allTests.filter(t => t.student_id === selectedStudentId).sort((a, b) => parseISO(b.test_date).getTime() - parseISO(a.test_date).getTime());
@@ -379,6 +399,94 @@ const TestStatistics: React.FC = () => {
               </CardContent>
             </Card>
           </div>
+
+          <Card className="border-primary/20 bg-primary/[0.03]">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <TrendingUp className="h-5 w-5 text-primary" />
+                Next Test Impact Preview
+              </CardTitle>
+              <CardDescription>
+                Choose a possible outcome to see how adding one more test would change the statistics for the selected timeframe.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-2">
+                  <Label htmlFor="next-test-outcome">Result</Label>
+                  <Select value={nextTestOutcome} onValueChange={(value) => setNextTestOutcome(value as "pass" | "fail")}>
+                    <SelectTrigger id="next-test-outcome">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="pass">Pass</SelectItem>
+                      <SelectItem value="fail">Fail</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="next-test-examiner-action">Examiner interaction</Label>
+                  <Select value={nextTestExaminerAction} onValueChange={(value) => setNextTestExaminerAction(value as "yes" | "no")}>
+                    <SelectTrigger id="next-test-examiner-action">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="no">No interaction</SelectItem>
+                      <SelectItem value="yes">Interaction occurred</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="next-test-driving-faults">Driving faults</Label>
+                  <Input
+                    id="next-test-driving-faults"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={nextTestDrivingFaults}
+                    onChange={(event) => setNextTestDrivingFaults(event.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">Compare below or above the 6-fault benchmark.</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="next-test-serious-fault">Serious fault</Label>
+                  <Select value={nextTestSeriousFault} onValueChange={(value) => setNextTestSeriousFault(value as "yes" | "no")}>
+                    <SelectTrigger id="next-test-serious-fault">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="no">No serious fault</SelectItem>
+                      <SelectItem value="yes">Serious fault occurred</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {projectedStats && (
+                <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    { label: "Pass Rate", current: stats.passRate, projected: projectedStats.passRate, suffix: "%", higherIsBetter: true },
+                    { label: "Avg. Driving Faults", current: stats.avgDrivingFaults, projected: projectedStats.avgDrivingFaults, suffix: "", higherIsBetter: false },
+                    { label: "Avg. Serious Faults", current: stats.avgSeriousFaults, projected: projectedStats.avgSeriousFaults, suffix: "", higherIsBetter: false },
+                    { label: "Examiner Action Rate", current: stats.examinerActionRate, projected: projectedStats.examinerActionRate, suffix: "%", higherIsBetter: false },
+                  ].map((metric) => {
+                    const change = metric.projected - metric.current;
+                    const isPositive = metric.higherIsBetter ? change > 0 : change < 0;
+                    return (
+                      <div key={metric.label} className="rounded-lg border bg-background p-4">
+                        <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{metric.label}</p>
+                        <p className="mt-2 text-lg font-black">{metric.projected.toFixed(1)}{metric.suffix}</p>
+                        <p className="text-xs text-muted-foreground">Currently {metric.current.toFixed(1)}{metric.suffix}</p>
+                        <p className={cn("mt-1 text-xs font-bold", Math.abs(change) < 0.01 ? "text-muted-foreground" : isPositive ? "text-green-600" : "text-destructive")}>
+                          {Math.abs(change) < 0.01 ? "No change" : `${change > 0 ? "+" : ""}${change.toFixed(1)}${metric.suffix === "%" ? " percentage points" : ""}`}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="space-y-6">
