@@ -571,7 +571,7 @@ const TestStatistics: React.FC = () => {
 
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="space-y-6">
-              <Card className="h-full">
+              <Card className="flex h-full flex-col">
                 <CardHeader>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
@@ -605,8 +605,8 @@ const TestStatistics: React.FC = () => {
                     </div>
                   </div>
                 </CardHeader>
-                <CardContent>
-                  <div className="max-h-[440px] overflow-y-auto rounded-md border">
+                <CardContent className="flex min-h-0 flex-1 flex-col">
+                  <div className="min-h-0 flex-1 overflow-y-auto rounded-md border">
                     <Table>
                       <TableHeader>
                       <TableRow>
