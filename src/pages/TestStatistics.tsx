@@ -571,7 +571,7 @@ const TestStatistics: React.FC = () => {
 
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="space-y-6">
-              <Card>
+              <Card className="h-full">
                 <CardHeader>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
