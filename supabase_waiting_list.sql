@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS public.waiting_list_entries (
   list_type TEXT NOT NULL CHECK (list_type IN ('general', 'monthly')),
   start_month DATE,
   availability JSONB NOT NULL DEFAULT '[]'::jsonb,
+  lesson_length_minutes INTEGER NOT NULL DEFAULT 60,
   notes TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -14,6 +15,9 @@ CREATE TABLE IF NOT EXISTS public.waiting_list_entries (
     OR (list_type = 'monthly' AND start_month IS NOT NULL)
   )
 );
+
+ALTER TABLE public.waiting_list_entries
+  ADD COLUMN IF NOT EXISTS lesson_length_minutes INTEGER NOT NULL DEFAULT 60;
 
 CREATE INDEX IF NOT EXISTS waiting_list_entries_user_id_idx
   ON public.waiting_list_entries(user_id);

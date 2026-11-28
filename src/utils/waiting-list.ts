@@ -22,6 +22,7 @@ export const hasMatchingAvailableSlot = (
   availability: WaitingAvailabilitySlot[],
   scheduleSlots: AvailableScheduleSlot[],
   startMonth?: string | null,
+  requestedLessonLengthMinutes = 60,
 ) => {
   return scheduleSlots.some((slot) => {
     const isAvailable = slot.status?.toLowerCase() === "available" || slot.lessonType?.toLowerCase() === "availability";
@@ -38,11 +39,13 @@ export const hasMatchingAvailableSlot = (
     const slotEndMinutes = slotEnd.getHours() * 60 + slotEnd.getMinutes();
 
     return availability.some((preferredSlot) => {
-      if (preferredSlot.day.toLowerCase() !== slotDay) return false;
+      if (preferredSlot.day.trim().toLowerCase() !== slotDay) return false;
 
       const preferredStart = timeToMinutes(preferredSlot.start);
       const preferredEnd = timeToMinutes(preferredSlot.end);
-      return slotStartMinutes >= preferredStart && slotEndMinutes <= preferredEnd;
+      const overlapStart = Math.max(slotStartMinutes, preferredStart);
+      const overlapEnd = Math.min(slotEndMinutes, preferredEnd);
+      return overlapEnd - overlapStart >= requestedLessonLengthMinutes;
     });
   });
 };
@@ -51,3 +54,10 @@ export const availabilitySummary = (availability: WaitingAvailabilitySlot[]) =>
   availability.length > 0
     ? availability.map((slot) => `${slot.day.slice(0, 3)} ${slot.start}–${slot.end}`).join(" · ")
     : "No availability recorded";
+
+export const formatLessonLength = (minutes: number) => {
+  if (minutes === 60) return "1 hour";
+  if (minutes === 90) return "1.5 hours";
+  if (minutes === 120) return "2 hours";
+  return `${minutes} minutes`;
+};

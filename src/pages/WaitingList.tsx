@@ -29,8 +29,14 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatLessonLength } from "@/utils/waiting-list";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const LESSON_LENGTHS = [
+  { value: 60, label: "1 hour" },
+  { value: 90, label: "1.5 hours" },
+  { value: 120, label: "2 hours" },
+];
 
 type ListType = "general" | "monthly";
 
@@ -50,6 +56,7 @@ interface WaitingListEntry {
   list_type: ListType;
   start_month: string | null;
   availability: AvailabilitySlot[];
+  lesson_length_minutes: number;
   notes: string | null;
   created_at: string;
   studentName: string;
@@ -75,6 +82,7 @@ const WaitingList: React.FC = () => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedStudentId, setSelectedStudentId] = useState("");
   const [startMonth, setStartMonth] = useState("");
+  const [lessonLengthMinutes, setLessonLengthMinutes] = useState(60);
   const [notes, setNotes] = useState("");
   const [availability, setAvailability] = useState<AvailabilityOption[]>(createAvailabilityOptions);
 
@@ -92,7 +100,7 @@ const WaitingList: React.FC = () => {
           .order("name", { ascending: true }),
         supabase
           .from("waiting_list_entries")
-          .select("id, student_id, list_type, start_month, availability, notes, created_at")
+          .select("id, student_id, list_type, start_month, availability, lesson_length_minutes, notes, created_at")
           .eq("user_id", user.id)
           .order("created_at", { ascending: false }),
       ]);
@@ -106,6 +114,7 @@ const WaitingList: React.FC = () => {
         (entriesRes.data || []).map((entry: any) => ({
           ...entry,
           availability: Array.isArray(entry.availability) ? entry.availability : [],
+          lesson_length_minutes: Number(entry.lesson_length_minutes) || 60,
           studentName: studentMap.get(entry.student_id) || "Unknown student",
         })),
       );
@@ -125,6 +134,7 @@ const WaitingList: React.FC = () => {
     setActiveList(listType);
     setSelectedStudentId("");
     setStartMonth("");
+    setLessonLengthMinutes(60);
     setNotes("");
     setAvailability(createAvailabilityOptions());
   };
@@ -169,6 +179,7 @@ const WaitingList: React.FC = () => {
         list_type: activeList,
         start_month: activeList === "monthly" ? `${startMonth}-01` : null,
         availability: selectedAvailability,
+        lesson_length_minutes: lessonLengthMinutes,
         notes: notes.trim() || null,
       });
 
@@ -271,6 +282,7 @@ const WaitingList: React.FC = () => {
                               {new Date(`${entry.start_month}T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
                             </Badge>
                           )}
+                          <Badge variant="outline">{formatLessonLength(entry.lesson_length_minutes)}</Badge>
                         </div>
                         <div className="flex items-start gap-2 text-sm text-muted-foreground">
                           <Clock3 className="h-4 w-4 mt-0.5 shrink-0" />
@@ -335,6 +347,20 @@ const WaitingList: React.FC = () => {
                 <Input id="start-month" type="month" value={startMonth} onChange={(event) => setStartMonth(event.target.value)} />
               </div>
             )}
+
+            <div className="space-y-2">
+              <Label>Lesson length they are looking for</Label>
+              <Select value={String(lessonLengthMinutes)} onValueChange={(value) => setLessonLengthMinutes(Number(value))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LESSON_LENGTHS.map((length) => (
+                    <SelectItem key={length.value} value={String(length.value)}>{length.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
             <div className="space-y-3">
               <div>

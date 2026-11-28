@@ -52,7 +52,7 @@ import DashboardCustomizer, { DashboardWidget } from "@/components/DashboardCust
 import OwnerDashboard from "./OwnerDashboard";
 import StudentDashboard from "./StudentDashboard";
 import DashboardTodoWidget from "@/components/DashboardTodoWidget";
-import { hasMatchingAvailableSlot, availabilitySummary } from "@/utils/waiting-list";
+import { hasMatchingAvailableSlot, availabilitySummary, formatLessonLength } from "@/utils/waiting-list";
 import { useQuery, useQueryClient, useIsFetching } from "@tanstack/react-query";
 
 interface Booking {
@@ -75,6 +75,7 @@ interface WaitingListDashboardEntry {
   list_type: "general" | "monthly";
   start_month: string | null;
   availability: { day: string; start: string; end: string }[];
+  lesson_length_minutes: number;
   hasMatchingSlot: boolean;
 }
 
@@ -170,7 +171,7 @@ const Dashboard: React.FC = () => {
       const [{ data: entries, error: entriesError }, { data: availableSlots, error: slotsError }] = await Promise.all([
         supabase
           .from("waiting_list_entries")
-          .select("id, student_id, list_type, start_month, availability")
+          .select("id, student_id, list_type, start_month, availability, lesson_length_minutes")
           .eq("user_id", user!.id)
           .order("created_at", { ascending: false })
           .limit(6),
@@ -197,12 +198,13 @@ const Dashboard: React.FC = () => {
       const studentNames = new Map((students || []).map((student) => [student.id, student.name]));
 
       return entries.map((entry: any) => {
-        const availability = Array.isArray(entry.availability) ? entry.availability : [];        return {
+        const availability = Array.isArray(entry.availability) ? entry.availability : [];        const lessonLengthMinutes = Number(entry.lesson_length_minutes) || 60;        return {
           id: entry.id,
           studentName: studentNames.get(entry.student_id) || "Unknown student",
           list_type: entry.list_type,
           start_month: entry.start_month,
           availability,
+          lesson_length_minutes: lessonLengthMinutes,
           hasMatchingSlot: hasMatchingAvailableSlot(
             availability,
             (availableSlots || []).map((slot: any) => ({
@@ -212,6 +214,7 @@ const Dashboard: React.FC = () => {
               lessonType: slot.lesson_type,
             })),
             entry.start_month,
+            lessonLengthMinutes,
           ),
         };
       });
@@ -617,6 +620,7 @@ const Dashboard: React.FC = () => {
                             ? `Starting ${format(new Date(`${entry.start_month}T00:00:00`), "MMMM yyyy")}`
                             : "General waiting list"}
                         </p>
+                        <p className="text-xs font-medium text-muted-foreground">Requested lesson: {formatLessonLength(entry.lesson_length_minutes)}</p>
                       </div>
                       <div className="flex flex-col items-start gap-1 sm:items-end">
                         <p className="text-xs text-muted-foreground sm:max-w-[55%] sm:text-right">

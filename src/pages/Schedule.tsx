@@ -16,7 +16,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import CalendarLegend from "@/components/CalendarLegend";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { hasMatchingAvailableSlot, availabilitySummary } from "@/utils/waiting-list";
+import { hasMatchingAvailableSlot, availabilitySummary, formatLessonLength } from "@/utils/waiting-list";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 const Schedule: React.FC = () => {
@@ -165,7 +165,7 @@ const Schedule: React.FC = () => {
       const monthStart = format(startOfMonth(currentCalendarDate), "yyyy-MM-dd");
       const { data: entries, error: entriesError } = await supabase
         .from("waiting_list_entries")
-        .select("id, student_id, availability, notes, created_at")
+        .select("id, student_id, availability, lesson_length_minutes, notes, created_at")
         .eq("user_id", user!.id)
         .eq("list_type", "monthly")
         .eq("start_month", monthStart)
@@ -188,6 +188,7 @@ const Schedule: React.FC = () => {
         ...entry,
         studentName: studentNames.get(entry.student_id) || "Unknown student",
         availability: Array.isArray(entry.availability) ? entry.availability : [],
+        lesson_length_minutes: Number(entry.lesson_length_minutes) || 60,
       }));
     },
     enabled: !!user && !isSessionLoading,
@@ -206,6 +207,7 @@ const Schedule: React.FC = () => {
       entry.availability,
       availableCalendarSlots,
       format(startOfMonth(currentCalendarDate), "yyyy-MM"),
+      entry.lesson_length_minutes,
     ),
   }));
 
@@ -311,6 +313,7 @@ const Schedule: React.FC = () => {
                     <p className="font-bold">{entry.studentName}</p>
                     {entry.hasMatchingSlot && <Check className="h-4 w-4 shrink-0 text-green-700" />}
                   </div>
+                  <p className="mt-1 text-xs font-medium text-muted-foreground">Requested lesson: {formatLessonLength(entry.lesson_length_minutes)}</p>
                   {entry.availability.length > 0 && (
                     <div className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground">
                       <Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
