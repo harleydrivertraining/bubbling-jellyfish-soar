@@ -606,7 +606,7 @@ const TestStatistics: React.FC = () => {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <div className="max-h-[560px] overflow-y-auto rounded-md border">
+                  <div className="max-h-[620px] overflow-y-auto rounded-md border">
                     <Table>
                       <TableHeader>
                       <TableRow>
