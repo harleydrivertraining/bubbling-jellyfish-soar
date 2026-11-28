@@ -400,22 +400,41 @@ const TestStatistics: React.FC = () => {
             </Card>
           </div>
 
-          <Card className="border-primary/20 bg-primary/[0.03]">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <TrendingUp className="h-5 w-5 text-primary" />
-                Next Test Impact Preview
-              </CardTitle>
-              <CardDescription>
-                Choose a possible outcome to see how adding one more test would change the statistics for the selected timeframe.
-              </CardDescription>
+          <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary/[0.08] via-background to-background shadow-sm">
+            <CardHeader className="border-b border-primary/10 bg-background/35 pb-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <span className="rounded-lg bg-primary/10 p-2">
+                      <TrendingUp className="h-5 w-5 text-primary" />
+                    </span>
+                    Next Test Impact Preview
+                  </CardTitle>
+                  <CardDescription className="mt-2 max-w-2xl">
+                    Model one more test to see how the selected outcome would shift your statistics for this timeframe.
+                  </CardDescription>
+                </div>
+                <Badge variant="secondary" className="w-fit gap-1.5 bg-primary/10 text-primary hover:bg-primary/15">
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                  Scenario planning
+                </Badge>
+              </div>
             </CardHeader>
-            <CardContent>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="space-y-2">
-                  <Label htmlFor="next-test-outcome">Result</Label>
+            <CardContent className="pt-5">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="relative overflow-hidden rounded-xl border bg-background/80 p-4 shadow-sm transition-colors hover:border-emerald-500/40">
+                  <div className="absolute inset-x-0 top-0 h-1 bg-emerald-500" />
+                  <div className="mb-3 flex items-start justify-between gap-3">
+                    <div>
+                      <Label htmlFor="next-test-outcome" className="text-sm font-semibold">Result</Label>
+                      <p className="mt-1 text-xs text-muted-foreground">Pass or fail</p>
+                    </div>
+                    <span className="rounded-lg bg-emerald-500/10 p-2 text-emerald-600">
+                      <CheckCircle className="h-4 w-4" />
+                    </span>
+                  </div>
                   <Select value={nextTestOutcome} onValueChange={(value) => setNextTestOutcome(value as "pass" | "fail")}>
-                    <SelectTrigger id="next-test-outcome">
+                    <SelectTrigger id="next-test-outcome" className="bg-background">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -424,16 +443,34 @@ const TestStatistics: React.FC = () => {
                     </SelectContent>
                   </Select>
                   {projectedStats && (
-                    <div className="rounded-md bg-muted/50 p-2 text-xs">
-                      <p className="text-muted-foreground">Projected pass rate</p>
-                      <p className="font-bold">{projectedStats.passRate.toFixed(1)}% <span className="font-normal text-muted-foreground">({projectedStats.passRate - stats.passRate >= 0 ? "+" : ""}{(projectedStats.passRate - stats.passRate).toFixed(1)} pts)</span></p>
+                    <div className="mt-4 border-t pt-3">
+                      <div className="flex items-end justify-between gap-2">
+                        <div>
+                          <p className="text-xs text-muted-foreground">Projected pass rate</p>
+                          <p className="mt-1 text-2xl font-bold tracking-tight">{projectedStats.passRate.toFixed(1)}%</p>
+                        </div>
+                        <Badge variant="outline" className={cn("shrink-0", projectedStats.passRate - stats.passRate >= 0 ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700" : "border-destructive/30 bg-destructive/10 text-destructive")}>
+                          {projectedStats.passRate - stats.passRate >= 0 ? "+" : ""}{(projectedStats.passRate - stats.passRate).toFixed(1)} pts
+                        </Badge>
+                      </div>
+                      <p className="mt-2 text-[11px] text-muted-foreground">Current: {stats.passRate.toFixed(1)}%</p>
                     </div>
                   )}
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="next-test-examiner-action">Examiner interaction</Label>
+
+                <div className="relative overflow-hidden rounded-xl border bg-background/80 p-4 shadow-sm transition-colors hover:border-sky-500/40">
+                  <div className="absolute inset-x-0 top-0 h-1 bg-sky-500" />
+                  <div className="mb-3 flex items-start justify-between gap-3">
+                    <div>
+                      <Label htmlFor="next-test-examiner-action" className="text-sm font-semibold">Examiner interaction</Label>
+                      <p className="mt-1 text-xs text-muted-foreground">Action during the test</p>
+                    </div>
+                    <span className="rounded-lg bg-sky-500/10 p-2 text-sky-600">
+                      <Hand className="h-4 w-4" />
+                    </span>
+                  </div>
                   <Select value={nextTestExaminerAction} onValueChange={(value) => setNextTestExaminerAction(value as "yes" | "no")}>
-                    <SelectTrigger id="next-test-examiner-action">
+                    <SelectTrigger id="next-test-examiner-action" className="bg-background">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -442,14 +479,32 @@ const TestStatistics: React.FC = () => {
                     </SelectContent>
                   </Select>
                   {projectedStats && (
-                    <div className="rounded-md bg-muted/50 p-2 text-xs">
-                      <p className="text-muted-foreground">Projected action rate</p>
-                      <p className="font-bold">{projectedStats.examinerActionRate.toFixed(1)}% <span className="font-normal text-muted-foreground">({projectedStats.examinerActionRate - stats.examinerActionRate >= 0 ? "+" : ""}{(projectedStats.examinerActionRate - stats.examinerActionRate).toFixed(1)} pts)</span></p>
+                    <div className="mt-4 border-t pt-3">
+                      <div className="flex items-end justify-between gap-2">
+                        <div>
+                          <p className="text-xs text-muted-foreground">Projected action rate</p>
+                          <p className="mt-1 text-2xl font-bold tracking-tight">{projectedStats.examinerActionRate.toFixed(1)}%</p>
+                        </div>
+                        <Badge variant="outline" className={cn("shrink-0", projectedStats.examinerActionRate - stats.examinerActionRate <= 0 ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700" : "border-amber-500/30 bg-amber-500/10 text-amber-700")}>
+                          {projectedStats.examinerActionRate - stats.examinerActionRate >= 0 ? "+" : ""}{(projectedStats.examinerActionRate - stats.examinerActionRate).toFixed(1)} pts
+                        </Badge>
+                      </div>
+                      <p className="mt-2 text-[11px] text-muted-foreground">Current: {stats.examinerActionRate.toFixed(1)}%</p>
                     </div>
                   )}
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="next-test-driving-faults">Driving faults</Label>
+
+                <div className="relative overflow-hidden rounded-xl border bg-background/80 p-4 shadow-sm transition-colors hover:border-amber-500/40">
+                  <div className="absolute inset-x-0 top-0 h-1 bg-amber-500" />
+                  <div className="mb-3 flex items-start justify-between gap-3">
+                    <div>
+                      <Label htmlFor="next-test-driving-faults" className="text-sm font-semibold">Driving faults</Label>
+                      <p className="mt-1 text-xs text-muted-foreground">Compare to the 6-fault benchmark</p>
+                    </div>
+                    <span className="rounded-lg bg-amber-500/10 p-2 text-amber-600">
+                      <Car className="h-4 w-4" />
+                    </span>
+                  </div>
                   <Input
                     id="next-test-driving-faults"
                     type="number"
@@ -457,19 +512,37 @@ const TestStatistics: React.FC = () => {
                     step="1"
                     value={nextTestDrivingFaults}
                     onChange={(event) => setNextTestDrivingFaults(event.target.value)}
+                    className="bg-background"
                   />
-                  <p className="text-xs text-muted-foreground">Compare below or above the 6-fault benchmark.</p>
                   {projectedStats && (
-                    <div className="rounded-md bg-muted/50 p-2 text-xs">
-                      <p className="text-muted-foreground">Projected driving fault average</p>
-                      <p className="font-bold">{projectedStats.avgDrivingFaults.toFixed(1)} <span className="font-normal text-muted-foreground">({projectedStats.avgDrivingFaults - stats.avgDrivingFaults >= 0 ? "+" : ""}{(projectedStats.avgDrivingFaults - stats.avgDrivingFaults).toFixed(1)})</span></p>
+                    <div className="mt-4 border-t pt-3">
+                      <div className="flex items-end justify-between gap-2">
+                        <div>
+                          <p className="text-xs text-muted-foreground">Projected fault average</p>
+                          <p className="mt-1 text-2xl font-bold tracking-tight">{projectedStats.avgDrivingFaults.toFixed(1)}</p>
+                        </div>
+                        <Badge variant="outline" className={cn("shrink-0", projectedStats.avgDrivingFaults - stats.avgDrivingFaults <= 0 ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700" : "border-destructive/30 bg-destructive/10 text-destructive")}>
+                          {projectedStats.avgDrivingFaults - stats.avgDrivingFaults >= 0 ? "+" : ""}{(projectedStats.avgDrivingFaults - stats.avgDrivingFaults).toFixed(1)}
+                        </Badge>
+                      </div>
+                      <p className="mt-2 text-[11px] text-muted-foreground">Current: {stats.avgDrivingFaults.toFixed(1)} faults</p>
                     </div>
                   )}
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="next-test-serious-fault">Serious fault</Label>
+
+                <div className="relative overflow-hidden rounded-xl border bg-background/80 p-4 shadow-sm transition-colors hover:border-violet-500/40">
+                  <div className="absolute inset-x-0 top-0 h-1 bg-violet-500" />
+                  <div className="mb-3 flex items-start justify-between gap-3">
+                    <div>
+                      <Label htmlFor="next-test-serious-fault" className="text-sm font-semibold">Serious fault</Label>
+                      <p className="mt-1 text-xs text-muted-foreground">Critical fault on the test</p>
+                    </div>
+                    <span className="rounded-lg bg-violet-500/10 p-2 text-violet-600">
+                      <ShieldAlert className="h-4 w-4" />
+                    </span>
+                  </div>
                   <Select value={nextTestSeriousFault} onValueChange={(value) => setNextTestSeriousFault(value as "yes" | "no")}>
-                    <SelectTrigger id="next-test-serious-fault">
+                    <SelectTrigger id="next-test-serious-fault" className="bg-background">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -478,14 +551,21 @@ const TestStatistics: React.FC = () => {
                     </SelectContent>
                   </Select>
                   {projectedStats && (
-                    <div className="rounded-md bg-muted/50 p-2 text-xs">
-                      <p className="text-muted-foreground">Projected serious faults</p>
-                      <p className="font-bold">{projectedStats.avgSeriousFaults.toFixed(1)} <span className="font-normal text-muted-foreground">({projectedStats.avgSeriousFaults - stats.avgSeriousFaults >= 0 ? "+" : ""}{(projectedStats.avgSeriousFaults - stats.avgSeriousFaults).toFixed(1)})</span></p>
+                    <div className="mt-4 border-t pt-3">
+                      <div className="flex items-end justify-between gap-2">
+                        <div>
+                          <p className="text-xs text-muted-foreground">Projected serious faults</p>
+                          <p className="mt-1 text-2xl font-bold tracking-tight">{projectedStats.avgSeriousFaults.toFixed(1)}</p>
+                        </div>
+                        <Badge variant="outline" className={cn("shrink-0", projectedStats.avgSeriousFaults - stats.avgSeriousFaults <= 0 ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700" : "border-destructive/30 bg-destructive/10 text-destructive")}>
+                          {projectedStats.avgSeriousFaults - stats.avgSeriousFaults >= 0 ? "+" : ""}{(projectedStats.avgSeriousFaults - stats.avgSeriousFaults).toFixed(1)}
+                        </Badge>
+                      </div>
+                      <p className="mt-2 text-[11px] text-muted-foreground">Current: {stats.avgSeriousFaults.toFixed(1)} faults</p>
                     </div>
                   )}
                 </div>
               </div>
-
             </CardContent>
           </Card>
 
