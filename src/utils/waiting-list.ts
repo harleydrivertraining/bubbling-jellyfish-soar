@@ -25,7 +25,7 @@ export const hasMatchingAvailableSlot = (
   requestedLessonLengthMinutes = 60,
 ) => {
   return scheduleSlots.some((slot) => {
-    const isAvailable = slot.status?.toLowerCase() === "available" || slot.lessonType?.toLowerCase() === "availability";
+    const isAvailable = slot.status?.trim().toLowerCase() === "available" || slot.lessonType?.trim().toLowerCase() === "availability";
     if (!isAvailable) return false;
 
     const slotStart = slot.start instanceof Date ? slot.start : new Date(slot.start);

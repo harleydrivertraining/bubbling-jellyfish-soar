@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, Clock3, ListChecks, Loader2, Plus, Trash2, Users } from "lucide-react";
+import { CalendarDays, Check, Clock3, ListChecks, Loader2, Plus, Trash2, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/auth/SessionContextProvider";
@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatLessonLength } from "@/utils/waiting-list";
+import { hasMatchingAvailableSlot, formatLessonLength } from "@/utils/waiting-list";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const LESSON_LENGTHS = [
@@ -62,6 +62,13 @@ interface WaitingListEntry {
   studentName: string;
 }
 
+type AvailableSlot = {
+  start: string;
+  end: string;
+  status?: string;
+  lessonType?: string;
+};
+
 const createAvailabilityOptions = (): AvailabilityOption[] =>
   DAYS.map((day) => ({ day, start: "09:00", end: "17:00", enabled: false }));
 
@@ -79,6 +86,7 @@ const WaitingList: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [availableSlots, setAvailableSlots] = useState<AvailableSlot[]>([]);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedStudentId, setSelectedStudentId] = useState("");
   const [startMonth, setStartMonth] = useState("");
@@ -91,7 +99,7 @@ const WaitingList: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const [studentsRes, entriesRes] = await Promise.all([
+      const [studentsRes, entriesRes, availableSlotsRes] = await Promise.all([
         supabase
           .from("students")
           .select("id, name")
@@ -103,10 +111,25 @@ const WaitingList: React.FC = () => {
           .select("id, student_id, list_type, start_month, availability, lesson_length_minutes, notes, created_at")
           .eq("user_id", user.id)
           .order("created_at", { ascending: false }),
+        supabase
+          .from("bookings")
+          .select("start_time, end_time, status, lesson_type")
+          .eq("user_id", user.id)
+          .gte("start_time", new Date().toISOString())
+          .order("start_time", { ascending: true }),
       ]);
 
       if (studentsRes.error) throw studentsRes.error;
       if (entriesRes.error) throw entriesRes.error;
+      if (availableSlotsRes.error) throw availableSlotsRes.error;
+      setAvailableSlots(
+        (availableSlotsRes.data || []).map((slot) => ({
+          start: slot.start_time,
+          end: slot.end_time,
+          status: slot.status,
+          lessonType: slot.lesson_type,
+        })),
+      );
 
       const studentMap = new Map((studentsRes.data || []).map((student) => [student.id, student.name]));
       setStudents(studentsRes.data || []);
@@ -213,8 +236,20 @@ const WaitingList: React.FC = () => {
     }
   };
 
-  const generalEntries = useMemo(() => entries.filter((entry) => entry.list_type === "general"), [entries]);
-  const monthlyEntries = useMemo(() => entries.filter((entry) => entry.list_type === "monthly"), [entries]);
+  const entriesWithMatches = useMemo(
+    () => entries.map((entry) => ({
+      ...entry,
+      hasMatchingSlot: hasMatchingAvailableSlot(
+        entry.availability,
+        availableSlots,
+        entry.start_month,
+        entry.lesson_length_minutes,
+      ),
+    })),
+    [entries, availableSlots],
+  );
+  const generalEntries = useMemo(() => entriesWithMatches.filter((entry) => entry.list_type === "general"), [entriesWithMatches]);
+  const monthlyEntries = useMemo(() => entriesWithMatches.filter((entry) => entry.list_type === "monthly"), [entriesWithMatches]);
   const visibleEntries = activeList === "general" ? generalEntries : monthlyEntries;
 
   if (isSessionLoading || isLoading) {
@@ -273,7 +308,10 @@ const WaitingList: React.FC = () => {
               ) : (
                 <div className="space-y-3">
                   {visibleEntries.map((entry) => (
-                    <div key={entry.id} className="rounded-xl border p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div
+                      key={entry.id}
+                      className={`rounded-xl border p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${entry.hasMatchingSlot ? "border-green-500 bg-green-50/80" : ""}`}
+                    >
                       <div className="min-w-0 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="font-bold text-lg">{entry.studentName}</h3>
@@ -283,6 +321,11 @@ const WaitingList: React.FC = () => {
                             </Badge>
                           )}
                           <Badge variant="outline">{formatLessonLength(entry.lesson_length_minutes)}</Badge>
+                          {entry.hasMatchingSlot && (
+                            <Badge className="bg-green-600 text-white hover:bg-green-600">
+                              <Check className="mr-1 h-3 w-3" /> Matching slot available
+                            </Badge>
+                          )}
                         </div>
                         <div className="flex items-start gap-2 text-sm text-muted-foreground">
                           <Clock3 className="h-4 w-4 mt-0.5 shrink-0" />
