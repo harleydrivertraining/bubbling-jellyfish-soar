@@ -692,6 +692,7 @@ export const processAICommand = async (text: string, userId: string, context?: a
       let searchStart = today;
       let searchEnd = addWeeks(now, 4);
       let rangeLabel = "in the next 4 weeks";
+      let requestedWeekday: number | null = null;
 
       if (/\btoday\b|\btonight\b/.test(input)) {
         searchEnd = endOfDay(now);
@@ -716,12 +717,18 @@ export const processAICommand = async (text: string, userId: string, context?: a
         const weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
         const requestedDay = weekdays.findIndex(day => input.includes(day));
         if (requestedDay !== -1) {
-          const dayOffset = (requestedDay - now.getDay() + 7) % 7;
-          const shouldSkipToday = dayOffset === 0 && /\bnext\b/.test(input);
-          const dayDate = addDays(today, dayOffset || (shouldSkipToday ? 7 : 0));
-          searchStart = dayDate;
-          searchEnd = endOfDay(dayDate);
-          rangeLabel = `on ${format(dayDate, "EEEE")}`;
+          requestedWeekday = requestedDay;
+          if (/\bnext\b/.test(input)) {
+            searchStart = today;
+            searchEnd = endOfDay(addWeeks(today, 4));
+            rangeLabel = `on ${weekdays[requestedDay]}s over the next 4 weeks`;
+          } else {
+            const dayOffset = (requestedDay - now.getDay() + 7) % 7;
+            const dayDate = addDays(today, dayOffset);
+            searchStart = dayDate;
+            searchEnd = endOfDay(dayDate);
+            rangeLabel = `on ${format(dayDate, "EEEE")}`;
+          }
         } else {
           const hasSpecificDate = /\b\d{1,2}(?:st|nd|rd|th)?(?:\/|\s+)(?:\d{1,2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}\b/i.test(input);
           if (hasSpecificDate) {
@@ -772,6 +779,8 @@ export const processAICommand = async (text: string, userId: string, context?: a
         }));
 
       for (let day = startOfDay(searchStart); day <= searchEnd; day = addDays(day, 1)) {
+        if (requestedWeekday !== null && day.getDay() !== requestedWeekday) continue;
+
         const dayNumber = day.getDay().toString();
         const configuredHours = workingHours[dayNumber];
         const dayHours = configuredHours || {
@@ -796,7 +805,10 @@ export const processAICommand = async (text: string, userId: string, context?: a
       }
 
       allBookings
-        .filter(booking => booking.status === "available")
+        .filter(booking => {
+          if (booking.status !== "available") return false;
+          return requestedWeekday === null || parseISO(booking.start_time).getDay() === requestedWeekday;
+        })
         .forEach(booking => availabilityWindows.push({
           start: parseISO(booking.start_time).getTime(),
           end: parseISO(booking.end_time).getTime()
