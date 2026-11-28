@@ -5,7 +5,7 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/com
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/components/auth/SessionContextProvider";
 import { showError, showSuccess } from "@/utils/toast";
-import { format, isAfter, startOfMonth, endOfMonth, subYears, differenceInMinutes, startOfDay, endOfDay, startOfWeek, endOfWeek, addWeeks, subWeeks, parseISO, isToday, differenceInDays } from "date-fns";
+import { format, isAfter, startOfMonth, endOfMonth, subYears, differenceInMinutes, startOfDay, endOfDay, startOfWeek, endOfWeek, addWeeks, subWeeks, parseISO, isToday, differenceInDays, differenceInCalendarDays } from "date-fns";
 import { 
   Users, 
   CalendarDays, 
@@ -718,15 +718,19 @@ const Dashboard: React.FC = () => {
               <p className="text-sm text-muted-foreground italic">No upcoming tests.</p>
             ) : (
               <div className="space-y-3">
-                {nextTests.map((booking) => (
-                  <div key={booking.id} className="p-3 rounded-lg bg-muted/40 border border-muted flex items-center justify-between">
-                    <div className="min-w-0">
-                      <p className="font-bold text-sm truncate">{booking.students?.name || "Unknown Student"}</p>
-                      <div className="flex items-center text-[10px] text-muted-foreground mt-1"><CalendarDays className="mr-1 h-3 w-3" /><span>{format(new Date(booking.start_time), "MMM dd")} at {format(new Date(booking.start_time), "p")}</span></div>
+                {nextTests.map((booking) => {
+                  const daysUntil = differenceInCalendarDays(new Date(booking.start_time), new Date());
+                  return (
+                    <div key={booking.id} className="p-3 rounded-lg bg-muted/40 border border-muted flex items-center justify-between">
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm truncate">{booking.students?.name || "Unknown Student"}</p>
+                        <div className="flex items-center text-[10px] text-muted-foreground mt-1"><CalendarDays className="mr-1 h-3 w-3" /><span>{format(new Date(booking.start_time), "MMM dd")} at {format(new Date(booking.start_time), "p")}</span></div>
+                        <p className="mt-1 text-xs font-bold text-primary">{daysUntil === 0 ? "Today" : `${daysUntil} ${daysUntil === 1 ? "day" : "days"} away`}</p>
+                      </div>
+                      <Button variant="ghost" size="icon" className="h-8 w-8" asChild><Link to="/driving-test-bookings"><ArrowRight className="h-4 w-4" /></Link></Button>
                     </div>
-                    <Button variant="ghost" size="icon" className="h-8 w-8" asChild><Link to="/driving-test-bookings"><ArrowRight className="h-4 w-4" /></Link></Button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </Card>
