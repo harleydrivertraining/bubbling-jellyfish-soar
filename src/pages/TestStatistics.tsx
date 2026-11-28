@@ -423,6 +423,12 @@ const TestStatistics: React.FC = () => {
                       <SelectItem value="fail">Fail</SelectItem>
                     </SelectContent>
                   </Select>
+                  {projectedStats && (
+                    <div className="rounded-md bg-muted/50 p-2 text-xs">
+                      <p className="text-muted-foreground">Projected pass rate</p>
+                      <p className="font-bold">{projectedStats.passRate.toFixed(1)}% <span className="font-normal text-muted-foreground">({projectedStats.passRate - stats.passRate >= 0 ? "+" : ""}{(projectedStats.passRate - stats.passRate).toFixed(1)} pts)</span></p>
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="next-test-examiner-action">Examiner interaction</Label>
@@ -435,6 +441,12 @@ const TestStatistics: React.FC = () => {
                       <SelectItem value="yes">Interaction occurred</SelectItem>
                     </SelectContent>
                   </Select>
+                  {projectedStats && (
+                    <div className="rounded-md bg-muted/50 p-2 text-xs">
+                      <p className="text-muted-foreground">Projected action rate</p>
+                      <p className="font-bold">{projectedStats.examinerActionRate.toFixed(1)}% <span className="font-normal text-muted-foreground">({projectedStats.examinerActionRate - stats.examinerActionRate >= 0 ? "+" : ""}{(projectedStats.examinerActionRate - stats.examinerActionRate).toFixed(1)} pts)</span></p>
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="next-test-driving-faults">Driving faults</Label>
@@ -447,6 +459,12 @@ const TestStatistics: React.FC = () => {
                     onChange={(event) => setNextTestDrivingFaults(event.target.value)}
                   />
                   <p className="text-xs text-muted-foreground">Compare below or above the 6-fault benchmark.</p>
+                  {projectedStats && (
+                    <div className="rounded-md bg-muted/50 p-2 text-xs">
+                      <p className="text-muted-foreground">Projected driving fault average</p>
+                      <p className="font-bold">{projectedStats.avgDrivingFaults.toFixed(1)} <span className="font-normal text-muted-foreground">({projectedStats.avgDrivingFaults - stats.avgDrivingFaults >= 0 ? "+" : ""}{(projectedStats.avgDrivingFaults - stats.avgDrivingFaults).toFixed(1)})</span></p>
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="next-test-serious-fault">Serious fault</Label>
@@ -459,32 +477,15 @@ const TestStatistics: React.FC = () => {
                       <SelectItem value="yes">Serious fault occurred</SelectItem>
                     </SelectContent>
                   </Select>
+                  {projectedStats && (
+                    <div className="rounded-md bg-muted/50 p-2 text-xs">
+                      <p className="text-muted-foreground">Projected serious faults</p>
+                      <p className="font-bold">{projectedStats.avgSeriousFaults.toFixed(1)} <span className="font-normal text-muted-foreground">({projectedStats.avgSeriousFaults - stats.avgSeriousFaults >= 0 ? "+" : ""}{(projectedStats.avgSeriousFaults - stats.avgSeriousFaults).toFixed(1)})</span></p>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {projectedStats && (
-                <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  {[
-                    { label: "Pass Rate", current: stats.passRate, projected: projectedStats.passRate, suffix: "%", higherIsBetter: true },
-                    { label: "Avg. Driving Faults", current: stats.avgDrivingFaults, projected: projectedStats.avgDrivingFaults, suffix: "", higherIsBetter: false },
-                    { label: "Avg. Serious Faults", current: stats.avgSeriousFaults, projected: projectedStats.avgSeriousFaults, suffix: "", higherIsBetter: false },
-                    { label: "Examiner Action Rate", current: stats.examinerActionRate, projected: projectedStats.examinerActionRate, suffix: "%", higherIsBetter: false },
-                  ].map((metric) => {
-                    const change = metric.projected - metric.current;
-                    const isPositive = metric.higherIsBetter ? change > 0 : change < 0;
-                    return (
-                      <div key={metric.label} className="rounded-lg border bg-background p-4">
-                        <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{metric.label}</p>
-                        <p className="mt-2 text-lg font-black">{metric.projected.toFixed(1)}{metric.suffix}</p>
-                        <p className="text-xs text-muted-foreground">Currently {metric.current.toFixed(1)}{metric.suffix}</p>
-                        <p className={cn("mt-1 text-xs font-bold", Math.abs(change) < 0.01 ? "text-muted-foreground" : isPositive ? "text-green-600" : "text-destructive")}>
-                          {Math.abs(change) < 0.01 ? "No change" : `${change > 0 ? "+" : ""}${change.toFixed(1)}${metric.suffix === "%" ? " percentage points" : ""}`}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
             </CardContent>
           </Card>
 
@@ -525,8 +526,9 @@ const TestStatistics: React.FC = () => {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <Table>
-                    <TableHeader>
+                  <div className="max-h-[440px] overflow-y-auto rounded-md border">
+                    <Table>
+                      <TableHeader>
                       <TableRow>
                         <TableHead>Student</TableHead>
                         <TableHead className="text-center">Tests</TableHead>
@@ -563,8 +565,9 @@ const TestStatistics: React.FC = () => {
                           </TableCell>
                         </TableRow>
                       )}
-                    </TableBody>
-                  </Table>
+                      </TableBody>
+                    </Table>
+                  </div>
                 </CardContent>
               </Card>
             </div>
