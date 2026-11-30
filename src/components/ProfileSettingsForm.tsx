@@ -66,6 +66,9 @@ const formSchema = z.object({
   rate_1h: z.preprocess((val) => (val === "" ? null : Number(val)), z.number().min(0).nullable().optional()),
   rate_1_5h: z.preprocess((val) => (val === "" ? null : Number(val)), z.number().min(0).nullable().optional()),
   rate_2h: z.preprocess((val) => (val === "" ? null : Number(val)), z.number().min(0).nullable().optional()),
+  custom_hourly_rate_1: z.preprocess((val) => (val === "" ? null : Number(val)), z.number().min(0).nullable().optional()),
+  custom_hourly_rate_2: z.preprocess((val) => (val === "" ? null : Number(val)), z.number().min(0).nullable().optional()),
+  custom_hourly_rate_3: z.preprocess((val) => (val === "" ? null : Number(val)), z.number().min(0).nullable().optional()),
   logo_url: z.string().url().optional().nullable().or(z.literal("")),
   default_lesson_duration: z.enum(["60", "90", "120"]).optional().nullable(),
   instructor_pin: z.string().optional().nullable(),
@@ -104,6 +107,9 @@ const ProfileSettingsForm: React.FC = () => {
       rate_1h: null,
       rate_1_5h: null,
       rate_2h: null,
+      custom_hourly_rate_1: null,
+      custom_hourly_rate_2: null,
+      custom_hourly_rate_3: null,
       logo_url: "",
       default_lesson_duration: "60",
       instructor_pin: "",
@@ -158,6 +164,9 @@ const ProfileSettingsForm: React.FC = () => {
           rate_1h: data.rate_1h,
           rate_1_5h: data.rate_1_5h,
           rate_2h: data.rate_2h,
+          custom_hourly_rate_1: data.custom_hourly_rate_1,
+          custom_hourly_rate_2: data.custom_hourly_rate_2,
+          custom_hourly_rate_3: data.custom_hourly_rate_3,
           logo_url: data.logo_url || "",
           default_lesson_duration: (data.default_lesson_duration as "60" | "90" | "120") || "60",
           instructor_pin: data.instructor_pin || "",
@@ -192,6 +201,9 @@ const ProfileSettingsForm: React.FC = () => {
         rate_1h: values.rate_1h,
         rate_1_5h: values.rate_1_5h,
         rate_2h: values.rate_2h,
+        custom_hourly_rate_1: values.custom_hourly_rate_1,
+        custom_hourly_rate_2: values.custom_hourly_rate_2,
+        custom_hourly_rate_3: values.custom_hourly_rate_3,
         logo_url: values.logo_url === "" ? null : values.logo_url,
         default_lesson_duration: values.default_lesson_duration,
         min_booking_notice_hours: values.min_booking_notice_hours,
@@ -297,11 +309,11 @@ const ProfileSettingsForm: React.FC = () => {
               name="hourly_rate"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Base Hourly Rate (£)</FormLabel>
+                  <FormLabel>Default Hourly Rate (£)</FormLabel>
                   <FormControl>
                     <Input type="number" step="0.01" {...field} value={field.value === null ? "" : field.value} onChange={(e) => field.onChange(e.target.value === "" ? null : parseFloat(e.target.value))} />
                   </FormControl>
-                  <FormDescription className="text-[10px]">Used as fallback for other durations.</FormDescription>
+                  <FormDescription className="text-[10px]">Used for students on the default price and as a fallback for durations.</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -363,7 +375,55 @@ const ProfileSettingsForm: React.FC = () => {
               )}
             />
           </div>
-          <p className="text-[10px] text-muted-foreground italic">Leave custom rates blank to use the base hourly rate calculation.</p>
+
+          <div className="space-y-3 border-t pt-4">
+            <div>
+              <h4 className="text-xs font-bold uppercase text-muted-foreground">Student-specific hourly rates</h4>
+              <p className="text-[10px] text-muted-foreground">Assign these options from an individual student&apos;s profile.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <FormField
+                control={form.control}
+                name="custom_hourly_rate_1"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-[10px] font-bold uppercase">Custom 1 (£/hr)</FormLabel>
+                    <FormControl>
+                      <Input type="number" step="0.01" placeholder="Optional" {...field} value={field.value === null ? "" : field.value} onChange={(e) => field.onChange(e.target.value === "" ? null : parseFloat(e.target.value))} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="custom_hourly_rate_2"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-[10px] font-bold uppercase">Custom 2 (£/hr)</FormLabel>
+                    <FormControl>
+                      <Input type="number" step="0.01" placeholder="Optional" {...field} value={field.value === null ? "" : field.value} onChange={(e) => field.onChange(e.target.value === "" ? null : parseFloat(e.target.value))} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="custom_hourly_rate_3"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-[10px] font-bold uppercase">Custom 3 (£/hr)</FormLabel>
+                    <FormControl>
+                      <Input type="number" step="0.01" placeholder="Optional" {...field} value={field.value === null ? "" : field.value} onChange={(e) => field.onChange(e.target.value === "" ? null : parseFloat(e.target.value))} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+          </div>
+          <p className="text-[10px] text-muted-foreground italic">Leave duration rates blank to calculate from the default hourly rate.</p>
         </div>
 
         <div className="p-4 border rounded-xl bg-muted/30 space-y-6">

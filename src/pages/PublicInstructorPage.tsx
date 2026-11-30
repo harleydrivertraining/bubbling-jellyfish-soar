@@ -58,9 +58,11 @@ const PublicInstructorPage = () => {
     queryFn: async () => {
       if (!identifier) return null;
 
+      const publicProfileFields = "id, first_name, last_name, logo_url, hourly_rate, rate_1h, rate_1_5h, rate_2h, public_slug, is_public, show_availability_publicly, booking_mode, min_booking_notice_hours, max_booking_advance_weeks, booking_interval_mins, booking_buffer_mins, working_hours, show_prices_on_booking, public_testimonials, public_bio, auto_hide_test_dates";
+
       const { data: bySlug } = await supabase
         .from("profiles")
-        .select("*")
+        .select(publicProfileFields)
         .eq("public_slug", identifier)
         .eq("is_public", true)
         .maybeSingle();
@@ -71,7 +73,7 @@ const PublicInstructorPage = () => {
       if (uuidRegex.test(identifier)) {
         const { data: byId } = await supabase
           .from("profiles")
-          .select("*")
+          .select(publicProfileFields)
           .eq("id", identifier)
           .eq("is_public", true)
           .maybeSingle();

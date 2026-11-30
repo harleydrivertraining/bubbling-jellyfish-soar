@@ -66,6 +66,7 @@ import ManageRecurringExpenditures from "@/components/ManageRecurringExpenditure
 import ManageAccountCategories from "@/components/ManageAccountCategories";
 import DatePicker from "@/components/DatePicker";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip as RechartsTooltip } from 'recharts';
+import { calculateLessonPrice, type StudentPricingOption } from "@/utils/lesson-pricing";
 
 interface IncomeTransaction {
   id: string;
@@ -123,16 +124,6 @@ const Accounts: React.FC = () => {
   const [timeframe, setTimeframe] = useState<TimeframeType>('tax-year');
   const [selectedTaxYearStart, setSelectedTaxYearStart] = useState<number>(getTaxYearStartForDate(new Date()));
   const [baseDate, setBaseDate] = useState<Date>(new Date());
-
-  const calculateLessonValue = useCallback((durationHours: number, profileData: any) => {
-    if (!profileData) return 0;
-    
-    if (durationHours === 1 && profileData.rate_1h) return profileData.rate_1h;
-    if (durationHours === 1.5 && profileData.rate_1_5h) return profileData.rate_1_5h;
-    if (durationHours === 2 && profileData.rate_2h) return profileData.rate_2h;
-    
-    return durationHours * (profileData.hourly_rate || 0);
-  }, []);
 
   const processRecurringExpenditures = useCallback(async () => {
     if (!user) return;
@@ -245,7 +236,7 @@ const Accounts: React.FC = () => {
             pre_paid_hours(id, amount_paid, package_hours)
           `)
           .eq("user_id", user.id),
-        supabase.from("bookings").select("id, title, start_time, end_time, is_paid, status, students(name)").eq("user_id", user.id).eq("status", "completed").order("start_time", { ascending: false }),
+        supabase.from("bookings").select("id, title, start_time, end_time, is_paid, status, students(name, pricing_option)").eq("user_id", user.id).eq("status", "completed").order("start_time", { ascending: false }),
         supabase.from("additional_income").select("*").eq("user_id", user.id),
         supabase.from("expenditures").select("*").eq("user_id", user.id)
       ]);
@@ -288,7 +279,7 @@ const Accounts: React.FC = () => {
       lessonsRes.data?.forEach(lesson => {
         const isCredit = creditPaidBookingIds.has(lesson.id);
         const duration = (new Date(lesson.end_time).getTime() - new Date(lesson.start_time).getTime()) / 3600000;
-        const value = calculateLessonValue(duration, profileData);
+        const value = calculateLessonPrice(duration, profileData, (lesson.students as any)?.pricing_option as StudentPricingOption | undefined);
 
         if (isCredit) return;
 
@@ -330,7 +321,7 @@ const Accounts: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [user, processRecurringExpenditures, calculateLessonValue]);
+  }, [user, processRecurringExpenditures]);
 
   useEffect(() => {
     if (!isSessionLoading) fetchData();

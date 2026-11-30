@@ -31,6 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { KeyRound, Loader2 } from "lucide-react";
 import { Label } from "@/components/ui/label";
+import type { StudentPricingOption } from "@/utils/lesson-pricing";
 
 // Helper function to calculate age
 const calculateAge = (dobString: string | null | undefined): number | null => {
@@ -79,6 +80,7 @@ const formSchema = z.object({
   status: z.enum(["Beginner", "Intermediate", "Advanced"], {
     message: "Please select a valid status.",
   }),
+  pricing_option: z.enum(["default", "custom_1", "custom_2", "custom_3"]),
   is_past_student: z.boolean().optional(),
 });
 
@@ -95,6 +97,12 @@ const EditStudentForm: React.FC<EditStudentFormProps> = ({ studentId, onStudentU
   const [authUserId, setAuthUserId] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState("");
   const [isResettingPassword, setIsResettingPassword] = useState(false);
+  const [pricingRates, setPricingRates] = useState<Record<StudentPricingOption, number | null>>({
+    default: null,
+    custom_1: null,
+    custom_2: null,
+    custom_3: null,
+  });
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -106,6 +114,7 @@ const EditStudentForm: React.FC<EditStudentFormProps> = ({ studentId, onStudentU
       full_address: "",
       notes: "",
       status: "Beginner",
+      pricing_option: "default",
       is_past_student: false,
     },
   });
@@ -114,12 +123,28 @@ const EditStudentForm: React.FC<EditStudentFormProps> = ({ studentId, onStudentU
     const fetchStudentDetails = async () => {
       if (!user || !studentId) return;
       setIsLoadingStudent(true);
-      const { data, error } = await supabase
-        .from("students")
-        .select("name, date_of_birth, driving_license_number, phone_number, full_address, notes, status, is_past_student, auth_user_id")
-        .eq("id", studentId)
-        .eq("user_id", user.id)
-        .single();
+      const [{ data, error }, { data: pricingProfile }] = await Promise.all([
+        supabase
+          .from("students")
+          .select("name, date_of_birth, driving_license_number, phone_number, full_address, notes, status, pricing_option, is_past_student, auth_user_id")
+          .eq("id", studentId)
+          .eq("user_id", user.id)
+          .single(),
+        supabase
+          .from("profiles")
+          .select("hourly_rate, custom_hourly_rate_1, custom_hourly_rate_2, custom_hourly_rate_3")
+          .eq("id", user.id)
+          .single(),
+      ]);
+
+      if (pricingProfile) {
+        setPricingRates({
+          default: pricingProfile.hourly_rate,
+          custom_1: pricingProfile.custom_hourly_rate_1,
+          custom_2: pricingProfile.custom_hourly_rate_2,
+          custom_3: pricingProfile.custom_hourly_rate_3,
+        });
+      }
 
       if (error) {
         console.error("Error fetching student details:", error);
@@ -143,6 +168,9 @@ const EditStudentForm: React.FC<EditStudentFormProps> = ({ studentId, onStudentU
           full_address: data.full_address || "",
           notes: data.notes || "",
           status: studentStatus,
+          pricing_option: (["default", "custom_1", "custom_2", "custom_3"] as const).includes(data.pricing_option)
+            ? data.pricing_option
+            : "default",
           is_past_student: data.is_past_student,
         });
         setAuthUserId(data.auth_user_id);
@@ -173,6 +201,7 @@ const EditStudentForm: React.FC<EditStudentFormProps> = ({ studentId, onStudentU
         full_address: values.full_address,
         notes: values.notes,
         status: values.status,
+        pricing_option: values.pricing_option,
         is_past_student: values.is_past_student,
       })
       .eq("id", studentId)
@@ -365,6 +394,39 @@ const EditStudentForm: React.FC<EditStudentFormProps> = ({ studentId, onStudentU
                     <SelectItem value="Advanced">Advanced</SelectItem>
                   </SelectContent>
                 </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="pricing_option"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Lesson Price</FormLabel>
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a lesson price" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="default">
+                      Default rate{pricingRates.default != null ? ` (£${pricingRates.default.toFixed(2)}/hr)` : ""}
+                    </SelectItem>
+                    <SelectItem value="custom_1">
+                      Custom rate 1{pricingRates.custom_1 != null ? ` (£${pricingRates.custom_1.toFixed(2)}/hr)` : " (not set)"}
+                    </SelectItem>
+                    <SelectItem value="custom_2">
+                      Custom rate 2{pricingRates.custom_2 != null ? ` (£${pricingRates.custom_2.toFixed(2)}/hr)` : " (not set)"}
+                    </SelectItem>
+                    <SelectItem value="custom_3">
+                      Custom rate 3{pricingRates.custom_3 != null ? ` (£${pricingRates.custom_3.toFixed(2)}/hr)` : " (not set)"}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                <FormDescription>Choose the hourly rate used for this student&apos;s lessons.</FormDescription>
                 <FormMessage />
               </FormItem>
             )}

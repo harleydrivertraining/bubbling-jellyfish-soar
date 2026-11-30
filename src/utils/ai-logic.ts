@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
-import { 
-  format, 
+import { calculateLessonPrice, type StudentPricingOption } from "@/utils/lesson-pricing";
+import {
+  format,
   addDays, 
   subDays,
   startOfTomorrow, 
@@ -904,7 +905,7 @@ export const processAICommand = async (text: string, userId: string, context?: a
       // Fetch instructor settings for rate
       const { data: profile } = await supabase
         .from("profiles")
-        .select("hourly_rate")
+        .select("hourly_rate, rate_1h, rate_1_5h, rate_2h, custom_hourly_rate_1, custom_hourly_rate_2, custom_hourly_rate_3")
         .eq("id", userId)
         .single();
 
@@ -913,7 +914,7 @@ export const processAICommand = async (text: string, userId: string, context?: a
       // Calculate weekly earnings
       const { data: weeklyBookings } = await supabase
         .from("bookings")
-        .select("start_time, end_time")
+        .select("start_time, end_time, students(pricing_option)")
         .eq("user_id", userId)
         .eq("status", "completed")
         .gte("start_time", weekStart.toISOString())
@@ -922,13 +923,13 @@ export const processAICommand = async (text: string, userId: string, context?: a
       let weeklyEarnings = 0;
       weeklyBookings?.forEach(b => {
         const duration = differenceInMinutes(new Date(b.end_time), new Date(b.start_time)) / 60;
-        weeklyEarnings += duration * rate;
+        weeklyEarnings += calculateLessonPrice(duration, profile, b.students?.pricing_option as StudentPricingOption | undefined);
       });
 
       // Calculate monthly earnings
       const { data: monthlyBookings } = await supabase
         .from("bookings")
-        .select("start_time, end_time")
+        .select("start_time, end_time, students(pricing_option)")
         .eq("user_id", userId)
         .eq("status", "completed")
         .gte("start_time", monthStart.toISOString())
@@ -937,7 +938,7 @@ export const processAICommand = async (text: string, userId: string, context?: a
       let monthlyEarnings = 0;
       monthlyBookings?.forEach(b => {
         const duration = differenceInMinutes(new Date(b.end_time), new Date(b.start_time)) / 60;
-        monthlyEarnings += duration * rate;
+        monthlyEarnings += calculateLessonPrice(duration, profile, b.students?.pricing_option as StudentPricingOption | undefined);
       });
 
       let message = `**Earnings Summary**\n\n`;
