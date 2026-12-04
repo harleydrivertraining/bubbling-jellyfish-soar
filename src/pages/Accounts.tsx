@@ -217,11 +217,12 @@ const Accounts: React.FC = () => {
     await processRecurringExpenditures();
 
     try {
-      const { data: profileData } = await supabase
+      const { data: profileData, error: profileError } = await supabase
         .from("profiles")
-        .select("*")
+        .select("hourly_rate, rate_1h, rate_1_5h, rate_2h, custom_hourly_rate_1, custom_hourly_rate_2, custom_hourly_rate_3")
         .eq("id", user.id)
         .single();
+      if (profileError) throw profileError;
       
       setProfile(profileData);
 
@@ -236,11 +237,14 @@ const Accounts: React.FC = () => {
             pre_paid_hours(id, amount_paid, package_hours)
           `)
           .eq("user_id", user.id),
-        supabase.from("bookings").select("id, title, start_time, end_time, is_paid, status, student_id").eq("user_id", user.id).eq("status", "completed").order("start_time", { ascending: false }),
+        supabase.from("bookings").select("id, title, start_time, end_time, is_paid, status, student_id, students(name, pricing_option)").eq("user_id", user.id).eq("status", "completed").order("start_time", { ascending: false }),
         supabase.from("additional_income").select("*").eq("user_id", user.id),
         supabase.from("expenditures").select("*").eq("user_id", user.id),
         supabase.from("students").select("id, name, pricing_option").eq("user_id", user.id)
       ]);
+
+      const queryError = creditTxRes.error || lessonsRes.error || additionalRes.error || expensesRes.error || studentsRes.error;
+      if (queryError) throw queryError;
 
       const studentsById = new Map((studentsRes.data || []).map(student => [student.id, student]));
       const income: IncomeTransaction[] = [];
@@ -280,7 +284,10 @@ const Accounts: React.FC = () => {
       // 2. Process Individual Lessons (Cash/Bank)
       lessonsRes.data?.forEach(lesson => {
         const isCredit = creditPaidBookingIds.has(lesson.id);
-        const student = lesson.student_id ? studentsById.get(lesson.student_id) : undefined;
+        const joinedStudent = Array.isArray((lesson as any).students)
+          ? (lesson as any).students[0]
+          : (lesson as any).students;
+        const student = (lesson.student_id ? studentsById.get(lesson.student_id) : undefined) || joinedStudent;
         const duration = (new Date(lesson.end_time).getTime() - new Date(lesson.start_time).getTime()) / 3600000;
         const value = calculateLessonPrice(duration, profileData, student?.pricing_option as StudentPricingOption | undefined);
 

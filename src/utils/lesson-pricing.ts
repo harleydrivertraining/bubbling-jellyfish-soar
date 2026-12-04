@@ -10,17 +10,28 @@ export interface LessonPricingProfile {
   custom_hourly_rate_3?: number | null;
 }
 
+const normalizePricingOption = (option: unknown): StudentPricingOption => {
+  const value = String(option ?? "default").trim().toLowerCase().replace(/\s+/g, "_");
+
+  if (value === "custom_1" || value === "custom_rate_1" || value === "custom1") return "custom_1";
+  if (value === "custom_2" || value === "custom_rate_2" || value === "custom2") return "custom_2";
+  if (value === "custom_3" || value === "custom_rate_3" || value === "custom3") return "custom_3";
+
+  return "default";
+};
+
 export const getHourlyRateForOption = (
   profile: LessonPricingProfile | null | undefined,
   option: StudentPricingOption = "default",
 ) => {
   if (!profile) return 0;
 
-  if (option === "custom_1") return profile.custom_hourly_rate_1 ?? profile.hourly_rate ?? 0;
-  if (option === "custom_2") return profile.custom_hourly_rate_2 ?? profile.hourly_rate ?? 0;
-  if (option === "custom_3") return profile.custom_hourly_rate_3 ?? profile.hourly_rate ?? 0;
+  const normalizedOption = normalizePricingOption(option);
+  if (normalizedOption === "custom_1") return Number(profile.custom_hourly_rate_1 ?? profile.hourly_rate ?? 0);
+  if (normalizedOption === "custom_2") return Number(profile.custom_hourly_rate_2 ?? profile.hourly_rate ?? 0);
+  if (normalizedOption === "custom_3") return Number(profile.custom_hourly_rate_3 ?? profile.hourly_rate ?? 0);
 
-  return profile.hourly_rate ?? 0;
+  return Number(profile.hourly_rate ?? 0);
 };
 
 export const calculateLessonPrice = (
@@ -31,9 +42,10 @@ export const calculateLessonPrice = (
   if (!profile || !Number.isFinite(durationHours) || durationHours <= 0) return 0;
 
   const durationMinutes = Math.round(durationHours * 60);
+  const normalizedOption = normalizePricingOption(option);
 
-  if (option !== "default") {
-    return (durationMinutes / 60) * getHourlyRateForOption(profile, option);
+  if (normalizedOption !== "default") {
+    return (durationMinutes / 60) * getHourlyRateForOption(profile, normalizedOption);
   }
 
   if (durationMinutes === 60 && Number(profile.rate_1h) > 0) return Number(profile.rate_1h);

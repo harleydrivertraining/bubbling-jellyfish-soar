@@ -191,7 +191,7 @@ const EditStudentForm: React.FC<EditStudentFormProps> = ({ studentId, onStudentU
       ? `${values.date_of_birth.split('/')[2]}-${values.date_of_birth.split('/')[1]}-${values.date_of_birth.split('/')[0]}`
       : null;
 
-    const { error } = await supabase
+    const { data: savedStudent, error } = await supabase
       .from("students")
       .update({
         name: values.name,
@@ -205,11 +205,15 @@ const EditStudentForm: React.FC<EditStudentFormProps> = ({ studentId, onStudentU
         is_past_student: values.is_past_student,
       })
       .eq("id", studentId)
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)
+      .select("pricing_option")
+      .single();
 
     if (error) {
       console.error("Error updating student:", error);
       showError("Failed to update student: " + error.message);
+    } else if (savedStudent?.pricing_option !== values.pricing_option) {
+      showError("The student pricing option could not be saved.");
     } else {
       showSuccess("Student updated successfully!");
       onStudentUpdated();
