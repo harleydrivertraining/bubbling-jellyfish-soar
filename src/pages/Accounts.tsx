@@ -225,7 +225,7 @@ const Accounts: React.FC = () => {
       
       setProfile(profileData);
 
-      const [creditTxRes, lessonsRes, additionalRes, expensesRes] = await Promise.all([
+      const [creditTxRes, lessonsRes, additionalRes, expensesRes, studentsRes] = await Promise.all([
         supabase.from("pre_paid_hours_transactions")
           .select(`
             id, 
@@ -236,11 +236,13 @@ const Accounts: React.FC = () => {
             pre_paid_hours(id, amount_paid, package_hours)
           `)
           .eq("user_id", user.id),
-        supabase.from("bookings").select("id, title, start_time, end_time, is_paid, status, students(name, pricing_option)").eq("user_id", user.id).eq("status", "completed").order("start_time", { ascending: false }),
+        supabase.from("bookings").select("id, title, start_time, end_time, is_paid, status, student_id").eq("user_id", user.id).eq("status", "completed").order("start_time", { ascending: false }),
         supabase.from("additional_income").select("*").eq("user_id", user.id),
-        supabase.from("expenditures").select("*").eq("user_id", user.id)
+        supabase.from("expenditures").select("*").eq("user_id", user.id),
+        supabase.from("students").select("id, name, pricing_option").eq("user_id", user.id)
       ]);
 
+      const studentsById = new Map((studentsRes.data || []).map(student => [student.id, student]));
       const income: IncomeTransaction[] = [];
       const unpaid: any[] = [];
       const creditPaidBookingIds = new Set<string>();
@@ -278,8 +280,9 @@ const Accounts: React.FC = () => {
       // 2. Process Individual Lessons (Cash/Bank)
       lessonsRes.data?.forEach(lesson => {
         const isCredit = creditPaidBookingIds.has(lesson.id);
+        const student = lesson.student_id ? studentsById.get(lesson.student_id) : undefined;
         const duration = (new Date(lesson.end_time).getTime() - new Date(lesson.start_time).getTime()) / 3600000;
-        const value = calculateLessonPrice(duration, profileData, (lesson.students as any)?.pricing_option as StudentPricingOption | undefined);
+        const value = calculateLessonPrice(duration, profileData, student?.pricing_option as StudentPricingOption | undefined);
 
         if (isCredit) return;
 
@@ -290,11 +293,11 @@ const Accounts: React.FC = () => {
             date: lesson.start_time,
             amount: value,
             description: "Individual Lesson Payment",
-            student_name: (lesson.students as any)?.name || "Unknown",
+            student_name: student?.name || "Unknown",
             category: "Driving Lessons"
           });
         } else {
-          unpaid.push({ ...lesson, value });
+          unpaid.push({ ...lesson, students: student, value });
         }
       });
 
