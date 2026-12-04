@@ -28,15 +28,17 @@ export const calculateLessonPrice = (
   profile: LessonPricingProfile | null | undefined,
   option: StudentPricingOption = "default",
 ) => {
-  if (!profile) return 0;
+  if (!profile || !Number.isFinite(durationHours) || durationHours <= 0) return 0;
+
+  const durationMinutes = Math.round(durationHours * 60);
 
   if (option !== "default") {
-    return durationHours * getHourlyRateForOption(profile, option);
+    return (durationMinutes / 60) * getHourlyRateForOption(profile, option);
   }
 
-  if (durationHours === 1 && profile.rate_1h != null) return profile.rate_1h;
-  if (durationHours === 1.5 && profile.rate_1_5h != null) return profile.rate_1_5h;
-  if (durationHours === 2 && profile.rate_2h != null) return profile.rate_2h;
+  if (durationMinutes === 60 && Number(profile.rate_1h) > 0) return Number(profile.rate_1h);
+  if (durationMinutes === 90 && Number(profile.rate_1_5h) > 0) return Number(profile.rate_1_5h);
+  if (durationMinutes === 120 && Number(profile.rate_2h) > 0) return Number(profile.rate_2h);
 
-  return durationHours * (profile.hourly_rate ?? 0);
+  return (durationMinutes / 60) * Number(profile.hourly_rate ?? 0);
 };
