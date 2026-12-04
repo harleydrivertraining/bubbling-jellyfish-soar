@@ -10,7 +10,7 @@ export interface LessonPricingProfile {
   custom_hourly_rate_3?: number | null;
 }
 
-const normalizePricingOption = (option: unknown): StudentPricingOption => {
+export const normalizeStudentPricingOption = (option: unknown): StudentPricingOption => {
   const value = String(option ?? "default").trim().toLowerCase().replace(/\s+/g, "_");
 
   if (value === "custom_1" || value === "custom_rate_1" || value === "custom1") return "custom_1";
@@ -26,7 +26,7 @@ export const getHourlyRateForOption = (
 ) => {
   if (!profile) return 0;
 
-  const normalizedOption = normalizePricingOption(option);
+  const normalizedOption = normalizeStudentPricingOption(option);
   if (normalizedOption === "custom_1") return Number(profile.custom_hourly_rate_1 ?? profile.hourly_rate ?? 0);
   if (normalizedOption === "custom_2") return Number(profile.custom_hourly_rate_2 ?? profile.hourly_rate ?? 0);
   if (normalizedOption === "custom_3") return Number(profile.custom_hourly_rate_3 ?? profile.hourly_rate ?? 0);
@@ -42,7 +42,7 @@ export const calculateLessonPrice = (
   if (!profile || !Number.isFinite(durationHours) || durationHours <= 0) return 0;
 
   const durationMinutes = Math.round(durationHours * 60);
-  const normalizedOption = normalizePricingOption(option);
+  const normalizedOption = normalizeStudentPricingOption(option);
 
   if (normalizedOption !== "default") {
     return (durationMinutes / 60) * getHourlyRateForOption(profile, normalizedOption);

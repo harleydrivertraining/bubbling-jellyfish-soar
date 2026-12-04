@@ -66,7 +66,12 @@ import ManageRecurringExpenditures from "@/components/ManageRecurringExpenditure
 import ManageAccountCategories from "@/components/ManageAccountCategories";
 import DatePicker from "@/components/DatePicker";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip as RechartsTooltip } from 'recharts';
-import { calculateLessonPrice, type StudentPricingOption } from "@/utils/lesson-pricing";
+import {
+  calculateLessonPrice,
+  getHourlyRateForOption,
+  normalizeStudentPricingOption,
+  type StudentPricingOption,
+} from "@/utils/lesson-pricing";
 
 interface IncomeTransaction {
   id: string;
@@ -233,7 +238,7 @@ const Accounts: React.FC = () => {
             hours_deducted, 
             transaction_date, 
             booking_id,
-            bookings(id, title, start_time, status, students(name)),
+            bookings(id, title, start_time, status, student_id, students(name, pricing_option)),
             pre_paid_hours(id, amount_paid, package_hours)
           `)
           .eq("user_id", user.id),
@@ -261,10 +266,15 @@ const Accounts: React.FC = () => {
         }
 
         if (booking?.status === 'completed') {
-          const effectiveRate = (pkg?.amount_paid && pkg?.package_hours) 
-            ? (pkg.amount_paid / pkg.package_hours) 
+          const joinedStudent = Array.isArray(booking.students) ? booking.students[0] : booking.students;
+          const student = (booking.student_id ? studentsById.get(booking.student_id) : undefined) || joinedStudent;
+          const pricingOption = normalizeStudentPricingOption(student?.pricing_option);
+          const packageRate = (pkg?.amount_paid && pkg?.package_hours)
+            ? (pkg.amount_paid / pkg.package_hours)
             : (profileData?.hourly_rate || 0);
-            
+          const effectiveRate = pricingOption === "default"
+            ? packageRate
+            : getHourlyRateForOption(profileData, pricingOption);
           const earnedAmount = tx.hours_deducted * effectiveRate;
           
           income.push({
@@ -273,7 +283,7 @@ const Accounts: React.FC = () => {
             date: booking.start_time,
             amount: earnedAmount,
             description: "Lesson (Pre-paid Credit)",
-            student_name: booking.students?.name || "Unknown",
+            student_name: student?.name || "Unknown",
             category: "Driving Lessons",
             package_id: pkg?.id,
             hours_deducted: tx.hours_deducted
